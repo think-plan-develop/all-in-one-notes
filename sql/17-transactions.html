@@ -1,719 +1,575 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>17. SQL Transactions — Complete Guide</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PostgreSQL Transactions</title>
+</head>
 <style>
-  * { margin:0; padding:0; box-sizing:border-box; }
-  body { background:#f4f5fa; font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif; color:#1a1a1a; font-size:16px; }
-  .wrap { width:94%; max-width:1120px; margin:32px auto 60px; --accent-dark:#1e3a8a; --accent:#2563eb; --accent-light:#3b82f6; --content-bg:#eff6ff; --heading:#1e3a8a; --shadow-rgb:37,99,235; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #f4f5fa; font-family: -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; color: #1a1a1a; }
+  .container { width: 92%; max-width: 1180px; margin: 60px auto; }
+  .container {
+    --accent-dark:  #1e3a8a;
+    --accent:       #2563eb;
+    --accent-light: #3b82f6;
+    --content-bg:   #eff6ff;
+    --heading:      #1e3a8a;
+    --shadow-rgb:   37,99,235;
+  }
 
   /* HEADER */
-  .header { background:linear-gradient(120deg,#1e3a8a,#3b82f6); border-radius:18px; padding:32px 34px 28px; margin-bottom:24px; box-shadow:0 12px 28px rgba(37,99,235,.28); position:relative; overflow:hidden; }
-  .header::before { content:''; position:absolute; bottom:-80px; left:-50px; width:220px; height:220px; border-radius:50%; background:rgba(255,255,255,.06); }
-  .header::after { content:''; position:absolute; top:-60px; right:-60px; width:230px; height:230px; border-radius:50%; background:rgba(255,255,255,.09); }
-  .header .tag { display:inline-block; background:rgba(255,255,255,.16); color:#fff; font-size:13px; font-weight:800; letter-spacing:.7px; padding:5px 14px; border-radius:20px; margin-bottom:12px; position:relative; text-transform:uppercase; }
-  .header h1 { color:#fff; font-size:34px; margin-bottom:10px; font-weight:800; letter-spacing:-.6px; line-height:1.2; position:relative; }
-  .header p { color:#dbe6ff; font-size:17px; margin-bottom:16px; max-width:860px; line-height:1.65; position:relative; }
-  .header p strong { color:#fff; }
-  .chips { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:18px; position:relative; }
-  .chips span { background:rgba(255,255,255,.12); color:#fff; border:1px solid rgba(255,255,255,.25); font-size:15px; font-weight:700; padding:5px 14px; border-radius:10px; }
-  .toc { display:flex; flex-wrap:wrap; gap:9px; position:relative; }
-  .toc a { text-decoration:none; padding:8px 16px; border-radius:20px; font-size:15px; font-weight:700; transition:all .2s ease; cursor:pointer; background:rgba(255,255,255,.14); color:#fff; border:1px solid rgba(255,255,255,.28); }
-  .toc a.crit { background:rgba(244,63,94,.22); border-color:rgba(254,205,211,.5); }
-  .toc a:hover { background:#fff; color:#2563eb; transform:translateY(-1px); box-shadow:0 4px 10px rgba(0,0,0,.15); }
+  .header { background: linear-gradient(120deg, var(--accent-dark), var(--accent-light)); border-radius: 20px; padding: 46px 40px; margin-bottom: 44px; box-shadow: 0 16px 36px rgba(var(--shadow-rgb), 0.3); position: relative; overflow: hidden; }
+  .header::after { content: ''; position: absolute; top: -60px; right: -60px; width: 220px; height: 220px; border-radius: 50%; background: rgba(255,255,255,0.08); }
+  .header .tag { display:inline-block; background:rgba(255,255,255,0.16); color:#fff; font-size:12px; font-weight:800; letter-spacing:0.6px; padding:5px 14px; border-radius:20px; margin-bottom:14px; position:relative; }
+  .header h1 { color: #fff; font-size: 34px; margin-bottom: 10px; font-weight: 800; letter-spacing: -0.6px; position: relative; }
+  .header p { color: #dbe6ff; font-size: 16.5px; margin-bottom: 26px; max-width: 700px; line-height: 1.6; position: relative; }
+  .toc { display: flex; flex-wrap: wrap; gap: 9px; position: relative; }
+  .toc a { text-decoration: none; padding: 8px 18px; border-radius: 22px; font-size: 13.5px; font-weight: 700; transition: all 0.2s ease; cursor: pointer; background: rgba(255,255,255,0.14); color: #fff; border: 1px solid rgba(255,255,255,0.28); }
+  .toc a:hover { background: #fff; color: var(--accent); transform: translateY(-1px); box-shadow: 0 4px 10px rgba(0,0,0,0.15); }
 
-  /* SUMMARY */
-  .intro-summary-title { font-size:21px; font-weight:800; margin-bottom:12px; display:flex; align-items:center; gap:8px; }
-  .summary-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
-  .summary-item { display:flex; align-items:center; gap:14px; border-radius:12px; padding:12px 16px; transition:transform .15s ease; }
-  .summary-item:hover { transform:translateY(-2px); }
-  .summary-icon { flex-shrink:0; width:40px; height:40px; border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:19px; background:rgba(255,255,255,.6); box-shadow:inset 0 0 0 1px rgba(255,255,255,.6); }
-  .summary-text { font-size:15.5px; line-height:1.55; font-weight:500; }
-  .summary-text strong { font-weight:800; margin-right:3px; }
-  .summary-text code { font-size:15px; background:rgba(255,255,255,.6); padding:1px 6px; border-radius:5px; }
-  .summary-blue   { background:linear-gradient(135deg,#eff6ff,#dbeafe); color:#1e3a8a; } .summary-blue strong { color:#2563eb; }
-  .summary-pink   { background:linear-gradient(135deg,#fdf2f8,#fce7f3); color:#9d174d; } .summary-pink strong { color:#db2777; }
-  .summary-amber  { background:linear-gradient(135deg,#fffbeb,#fef3c7); color:#92400e; } .summary-amber strong { color:#d97706; }
-  .summary-green  { background:linear-gradient(135deg,#ecfdf5,#d1fae5); color:#065f46; } .summary-green strong { color:#059669; }
-  .summary-purple { background:linear-gradient(135deg,#f5f3ff,#ede9fe); color:#5b21b6; } .summary-purple strong { color:#7c3aed; }
-  .summary-teal   { background:linear-gradient(135deg,#f0fdfa,#ccfbf1); color:#115e59; } .summary-teal strong { color:#0d9488; }
+  /* topic dropdown */
+  .topic-dropdown { position: relative; margin-bottom: 18px; display: inline-block; }
+  .topic-dropdown summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; background: rgba(255,255,255,0.16); color: #fff; font-size: 13.5px; font-weight: 800; padding: 9px 18px; border-radius: 22px; border: 1px solid rgba(255,255,255,0.32); transition: background 0.2s ease; }
+  .topic-dropdown summary::-webkit-details-marker { display: none; }
+  .topic-dropdown summary:hover { background: rgba(255,255,255,0.26); }
+  .topic-dropdown[open] summary::after { transform: rotate(180deg); }
+  .topic-dropdown summary::after { content: '▾'; margin-left: 2px; transition: transform 0.2s ease; font-size: 11px; }
+  .topic-menu { position: absolute; top: calc(100% + 8px); left: 0; z-index: 20; background: #fff; border-radius: 12px; padding: 8px; min-width: 240px; box-shadow: 0 14px 30px rgba(0,0,0,0.22); display: flex; flex-direction: column; gap: 3px; }
+  .topic-menu a { text-decoration: none; color: #1a1a1a; font-size: 14px; font-weight: 700; padding: 9px 14px; border-radius: 8px; display: flex; align-items: center; gap: 9px; transition: background 0.15s ease; }
+  .topic-menu a:hover, .topic-menu a.current { background: var(--content-bg); color: var(--accent); }
+  .topic-menu .group-label { font-size: 10.5px; font-weight: 800; letter-spacing: 0.6px; color: #94a3b8; padding: 8px 14px 2px; text-transform: uppercase; }
+
+  /* SUMMARY GRID */
+  .intro-summary { margin: 0 0 46px; }
+  .intro-summary-title { font-size: 21px; font-weight: 800; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+  .summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .summary-item { display: flex; align-items: center; gap: 14px; border-radius: 12px; padding: 15px 18px; cursor: pointer; transition: transform 0.15s ease; }
+  .summary-item:hover { transform: translateY(-2px); }
+  .summary-icon { flex-shrink: 0; width: 38px; height: 38px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px; background: rgba(255,255,255,0.6); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.6); }
+  .summary-text { font-size: 14.5px; line-height: 1.6; font-weight: 500; }
+  .summary-text strong { font-weight: 800; margin-right: 3px; }
+  .summary-blue   { background: linear-gradient(135deg,#eff6ff,#dbeafe); color: #1e3a8a; } .summary-blue .summary-text strong { color: #2563eb; }
+  .summary-pink   { background: linear-gradient(135deg,#fdf2f8,#fce7f3); color: #9d174d; } .summary-pink .summary-text strong { color: #db2777; }
+  .summary-amber  { background: linear-gradient(135deg,#fffbeb,#fef3c7); color: #92400e; } .summary-amber .summary-text strong { color: #d97706; }
+  .summary-green  { background: linear-gradient(135deg,#ecfdf5,#d1fae5); color: #065f46; } .summary-green .summary-text strong { color: #059669; }
+  .summary-purple { background: linear-gradient(135deg,#f5f3ff,#ede9fe); color: #5b21b6; } .summary-purple .summary-text strong { color: #7c3aed; }
+  .summary-teal   { background: linear-gradient(135deg,#f0fdfa,#ccfbf1); color: #115e59; } .summary-teal .summary-text strong { color: #0d9488; }
+  @media (max-width: 640px) { .summary-grid { grid-template-columns: 1fr; } }
+
+  /* SECTION DIVIDER */
+  .section-divider { margin: 52px 0 24px; position: relative; }
+  .section-divider::before { content: ''; position: absolute; top: 50%; left: 0; right: 0; height: 2px; background: linear-gradient(90deg,#2563eb,#3b82f6,#93c5fd); opacity: 0.22; }
+  .section-divider span { background: #f4f5fa; padding: 0 18px 0 0; position: relative; font-size: 23px; font-weight: 800; display: inline-flex; align-items: center; gap: 8px; }
 
   /* CARDS */
-  .card { border-radius:14px; margin:18px 0; overflow:hidden; box-shadow:0 8px 22px rgba(0,0,0,.07); border:1px solid rgba(0,0,0,.04); background:#fff; scroll-margin-top:20px; }
-  .card-title { color:#fff; font-size:19px; font-weight:700; padding:13px 22px; background:linear-gradient(120deg,var(--accent),var(--accent-light)); display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
-  .topic-num { display:inline-flex; align-items:center; justify-content:center; width:30px; height:30px; border-radius:50%; background:rgba(255,255,255,.22); font-size:15px; font-weight:800; }
-  .card-body { padding:20px 22px 18px; background:var(--content-bg); }
-  .card-body > * + * { margin-top:14px; }
-  .card-body p { color:#333; font-size:16px; line-height:1.7; font-weight:500; }
-  .card-body h3 { font-size:18px; font-weight:800; color:var(--heading); margin-top:22px; }
-  code { font-family:'Fira Code',Consolas,monospace; }
-  .card-body p code, .card-body li code, td code, .short-answer code, .note code, .warning code, .remember code, .tip code, .analogy code, .interview code, .fn-body code { font-size:15px; background:rgba(var(--shadow-rgb),.1); color:var(--heading); padding:2px 7px; border-radius:5px; }
+  .card { border-radius: 16px; margin-bottom: 26px; overflow: hidden; box-shadow: 0 10px 26px rgba(0,0,0,0.07); border: 1px solid rgba(0,0,0,0.04); background: #fff; }
+  .card-title { color: #fff; font-size: 20px; font-weight: 700; padding: 18px 26px; display: flex; align-items: center; gap: 10px; background: linear-gradient(120deg, var(--accent), var(--accent-light)); letter-spacing: -0.2px; }
+  .card-content { padding: 28px; background: var(--content-bg); }
+  .card-content p { color: #333; font-size: 16.5px; line-height: 1.8; margin-bottom: 14px; font-weight: 500; }
+  .card-content h4 { font-size: 17px; margin-bottom: 8px; margin-top: 20px; font-weight: 800; color: var(--heading); display: flex; align-items: center; gap: 6px; }
+  .card-content p code, .card-content li code, td code, .short-answer code, .tip code, .note code, .warning code, .remember code { font-family: 'Fira Code','Consolas',monospace; font-size: 0.88em; background: rgba(var(--shadow-rgb),0.1); color: var(--heading); padding: 2px 7px; border-radius: 5px; }
+  .card-content ul { margin: 6px 0 14px 22px; }
+  .card-content li { font-size: 15.5px; line-height: 1.85; color: #334155; font-weight: 500; }
 
-  .short-answer { background:linear-gradient(160deg,#fff 0%,var(--content-bg) 100%); border:1px solid rgba(var(--shadow-rgb),.16); border-left:4px solid var(--accent); border-radius:12px; padding:14px 20px 16px; font-size:16.5px; line-height:1.7; font-weight:500; color:#293244; box-shadow:0 6px 16px rgba(var(--shadow-rgb),.09); }
-  .short-answer::before { content:"ONE-LINER"; display:block; width:fit-content; font-size:13px; font-weight:800; letter-spacing:.9px; color:#fff; background:linear-gradient(120deg,var(--accent),var(--accent-light)); padding:3px 12px; border-radius:20px; margin-bottom:9px; }
+  .short-answer { position: relative; background: linear-gradient(160deg, #ffffff 0%, var(--content-bg) 100%); border: 1px solid rgba(var(--shadow-rgb), 0.16); border-left: 4px solid var(--accent); border-radius: 14px; padding: 20px 24px 22px; margin-bottom: 24px; font-size: 17px; line-height: 1.75; font-weight: 500; color: #293244; box-shadow: 0 8px 20px rgba(var(--shadow-rgb), 0.1); }
+  .short-answer::before { content: "QUICK TAKE"; display: block; width: fit-content; font-size: 11px; font-weight: 800; letter-spacing: 0.9px; color: #fff; background: linear-gradient(120deg, var(--accent), var(--accent-light)); padding: 5px 13px; border-radius: 20px; margin-bottom: 13px; box-shadow: 0 3px 8px rgba(var(--shadow-rgb), 0.35); }
+  .short-answer strong { color: var(--heading); }
 
-  .note,.warning,.remember,.tip,.analogy { border-radius:11px; padding:12px 18px; font-size:15.5px; line-height:1.7; font-weight:600; box-shadow:inset 0 0 0 1px rgba(255,255,255,.5); }
-  .note { background:linear-gradient(135deg,#e0e7ff,#c7d2fe); color:#3730a3; }
-  .warning { background:linear-gradient(135deg,#ffe4e6,#fecdd3); color:#9f1239; }
-  .remember,.analogy { background:linear-gradient(135deg,#d1fae5,#a7f3d0); color:#065f46; }
-  .tip { background:linear-gradient(135deg,#fce7f3,#fbcfe8); color:#9d174d; }
+  /* CODE */
+  .code-block { background: #1a1a1a; border-radius: 12px; overflow: hidden; margin: 16px 0; box-shadow: 0 8px 20px rgba(0,0,0,0.2); }
+  .code-bar { background: #111; padding: 9px 16px; display: flex; align-items: center; gap: 6px; border-bottom: 1px solid #2b2b2b; }
+  .code-bar .dot { width: 10px; height: 10px; border-radius: 50%; }
+  .dot-red { background: #ff5f57; } .dot-grey { background: #febc2e; } .dot-green { background: #28c840; }
+  .code-bar .filename { color: #999; font-size: 12px; margin-left: 8px; font-family: 'Fira Code', monospace; }
+  .code-block pre { padding: 20px; overflow-x: auto; }
+  .code-block code { color: #d4d4d4; font-size: 14px; font-family: 'Fira Code','Consolas',monospace; line-height: 1.65; white-space: pre; }
+  .kw { color: #c792ea; font-weight: 600; } .str { color: #c3e88d; } .fn { color: #82aaff; } .type { color: #f07178; } .cmt { color: #7a7a7a; font-style: italic; } .num { color: #f78c6c; }
 
-  /* INTERVIEW Q (blue) + A (amber) joined */
-  .interview { display:flex; flex-direction:column; border-radius:12px; overflow:hidden; box-shadow:0 6px 16px rgba(37,99,235,.18); }
-  .interview p { margin:0; padding:12px 18px; font-size:16px !important; line-height:1.7; font-weight:600 !important; }
-  .interview p:first-child { background:linear-gradient(120deg,#1e3a8a,#3b82f6); color:#fff !important; }
-  .interview p:last-child { background:linear-gradient(135deg,#fffbeb,#fde68a); color:#78350f !important; }
-  .interview p:first-child code { background:rgba(255,255,255,.2) !important; color:#fff !important; }
-  .interview p:last-child code { background:rgba(255,255,255,.75) !important; color:#78350f !important; }
-  .qlabel,.ans-label { display:inline-block; font-weight:800; padding:1px 10px; border-radius:6px; font-size:15px; margin-right:6px; }
-  .qlabel { color:#1e3a8a; background:#fff; }
-  .ans-label { color:#fff; background:linear-gradient(120deg,#d97706,#f59e0b); }
-
-  /* CODE WINDOW */
-  .code-block { background:#1a2332; border-radius:12px; overflow:hidden; box-shadow:0 10px 24px rgba(15,23,42,.28); border:1px solid #2a374b; min-width:0; }
-  .code-bar { background:#111a27; padding:9px 14px; display:flex; align-items:center; gap:6px; border-bottom:1px solid #2a374b; }
-  .code-bar .dot { width:11px; height:11px; border-radius:50%; }
-  .dot-red { background:#ff5f57; } .dot-yellow { background:#febc2e; } .dot-green { background:#28c840; }
-  .code-bar .filename { color:#9fb0c8; font-size:15px; margin-left:8px; font-family:'Fira Code',Consolas,monospace; }
-  .code-bar .lang { margin-left:auto; font-size:13px; font-weight:800; letter-spacing:.5px; color:#93c5fd; background:rgba(59,130,246,.16); padding:2px 10px; border-radius:10px; }
-  .code-bar .copy { font-size:14px; font-weight:700; color:#cbd5e1; background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.14); border-radius:8px; padding:3px 12px; cursor:pointer; margin-left:8px; font-family:inherit; transition:background .15s ease; }
-  .code-bar .copy:hover { background:rgba(255,255,255,.18); }
-  .code-bar .copy.done { color:#86efac; border-color:#86efac; }
-  .code-block pre { padding:12px 0; overflow-x:auto; counter-reset:ln; }
-  .code-block code { color:#d4d4d4; font-size:15px; line-height:1.65; white-space:pre; display:block; width:max-content; min-width:100%; background:none; padding:0; font-weight:400; }
-  .code-block .l { display:block; padding:0 18px 0 0; border-left:3px solid transparent; }
-  .code-block .l::before { counter-increment:ln; content:counter(ln); display:inline-block; width:38px; margin-right:14px; text-align:right; color:#4b5b73; user-select:none; }
-  .code-block .l.hl { background:rgba(59,130,246,.18); border-left-color:#60a5fa; }
-  .code-block .l.hl::before { color:#93c5fd; }
-  .kw { color:#c792ea; font-weight:600; } .str { color:#c3e88d; } .fn { color:#82aaff; } .typ { color:#67e8f9; } .cmt { color:#7a8aa3; font-style:italic; } .num { color:#f78c6c; }
-
-  /* FLOW */
-  .flow { background:#1a2332; border-radius:12px; padding:16px 18px; border:1px solid #2a374b; box-shadow:0 10px 24px rgba(15,23,42,.22); display:flex; flex-direction:column; gap:14px; }
-  .flow-row { display:flex; align-items:stretch; gap:8px; flex-wrap:wrap; }
-  .flow-label { width:100%; font-size:14px; font-weight:800; letter-spacing:.8px; text-transform:uppercase; color:#7dd3fc; }
-  .step { flex:1 1 120px; border-radius:10px; padding:10px 12px; font-size:15px; font-weight:700; line-height:1.4; text-align:center; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; }
-  .step small { font-size:14px; font-weight:600; opacity:.8; }
-  .step code { font-size:15px; background:rgba(255,255,255,.7); padding:1px 6px; border-radius:5px; }
-  .arrow { color:#7dd3fc; font-size:22px; font-weight:800; align-self:center; }
-  .c-src{background:#dbeafe;color:#1e3a8a} .c-proc{background:#ede9fe;color:#5b21b6} .c-dst{background:#d1fae5;color:#065f46} .c-warn{background:#fef3c7;color:#92400e} .c-bad{background:#ffe4e6;color:#9f1239}
+  /* CALLOUTS */
+  .tip, .note, .warning, .remember { border-radius: 12px; padding: 16px 20px; margin: 16px 0; font-size: 15.5px; line-height: 1.8; font-weight: 600; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.5); }
+  .tip { background: linear-gradient(135deg,#fce7f3,#fbcfe8); color: #9d174d; }
+  .note { background: linear-gradient(135deg,#e0e7ff,#c7d2fe); color: #3730a3; }
+  .warning { background: linear-gradient(135deg,#ffe4e6,#fecdd3); color: #9f1239; }
+  .remember { background: linear-gradient(135deg,#d1fae5,#a7f3d0); color: #065f46; }
 
   /* TABLES */
-  .table-scroll { overflow-x:auto; }
-  table { width:100%; border-collapse:separate; border-spacing:0 6px; }
-  table th { background:linear-gradient(120deg,#2563eb,#7c3aed,#ec4899); color:#fff; font-size:15px; font-weight:800; letter-spacing:.6px; text-transform:uppercase; padding:11px 16px; text-align:left; }
-  table th:first-child { border-radius:10px 0 0 10px; } table th:last-child { border-radius:0 10px 10px 0; }
-  table td { padding:11px 16px; font-size:15.5px; font-weight:600; color:#334155; vertical-align:middle; }
-  table td:first-child { border-radius:10px 0 0 10px; border-left:6px solid var(--rc); font-weight:800; color:var(--rd); }
-  table td:last-child { border-radius:0 10px 10px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 16px 0; border-radius: 12px; overflow: hidden; box-shadow: 0 8px 20px rgba(0,0,0,0.08); }
+  table th { background: linear-gradient(120deg,#6366f1,#8b5cf6); color: #fff; font-size: 15.5px; padding: 14px 18px; text-align: left; }
+  table td { padding: 12px 18px; font-size: 14.5px; font-weight: 500; border-bottom: 1px solid #eef0f4; color: #334155; vertical-align: top; background: #fff; }
+  table tr:nth-child(even) td { background: #f8fafc; }
+  .table-scroll { overflow-x: auto; }
+
+  @media (max-width: 768px) { .header h1 { font-size: 26px; } .toc a { padding: 6px 12px; font-size: 12px; } .card-content { padding: 20px; } }
+
+  /* ═══════════ COLORFUL TABLES (shared) ═══════════ */
+  table { border-collapse: separate !important; border-spacing: 0 8px !important; background: transparent !important; box-shadow: none !important; border-radius: 0 !important; overflow: visible !important; }
+  table th { background: linear-gradient(120deg,#2563eb,#7c3aed,#ec4899) !important; color: #fff !important; font-size: 13px !important; font-weight: 800 !important; letter-spacing: .7px; text-transform: uppercase; padding: 13px 18px !important; border: none !important; }
+  table th:first-child { border-radius: 12px 0 0 12px; }
+  table th:last-child { border-radius: 0 12px 12px 0; }
+  table td { border: none !important; padding: 13px 18px !important; font-weight: 600 !important; color: #334155 !important; vertical-align: middle !important; }
+  table td:first-child { border-radius: 12px 0 0 12px; border-left: 6px solid var(--rc) !important; font-weight: 800 !important; color: var(--rd) !important; }
+  table td:last-child { border-radius: 0 12px 12px 0; }
   table tr { --rc:#2563eb; --rb:#eff6ff; --rd:#1e3a8a; }
   table tr:nth-child(6n+3) { --rc:#db2777; --rb:#fdf2f8; --rd:#9d174d; }
   table tr:nth-child(6n+4) { --rc:#d97706; --rb:#fffbeb; --rd:#92400e; }
   table tr:nth-child(6n+5) { --rc:#059669; --rb:#ecfdf5; --rd:#065f46; }
   table tr:nth-child(6n+6) { --rc:#7c3aed; --rb:#f5f3ff; --rd:#5b21b6; }
   table tr:nth-child(6n+7) { --rc:#0d9488; --rb:#f0fdfa; --rd:#115e59; }
-  table tr:not(:first-child) td { background:var(--rb); box-shadow:0 2px 6px rgba(0,0,0,.05); }
-  table tr:not(:first-child) td.yes { background:#dcfce7; color:#15803d; }
-  table tr:not(:first-child) td.no { background:#fee2e2; color:#b91c1c; }
-  table td code { background:#fff; color:var(--rd); border:1px solid var(--rc); padding:1px 8px; border-radius:6px; font-weight:700; }
+  table tr:not(:first-child) td { background: var(--rb) !important; box-shadow: 0 3px 8px rgba(0,0,0,.05); transition: transform .15s ease; }
+  table tr:not(:first-child):hover td { filter: brightness(.97); }
+  table td code { background: #fff !important; color: var(--rd) !important; border: 1px solid var(--rc); padding: 2px 8px !important; border-radius: 6px !important; font-weight: 700; }
 
-  /* CARD GRIDS */
-  .grid2,.grid3 { display:grid; gap:12px; }
-  .grid2 { grid-template-columns:1fr 1fr; } .grid3 { grid-template-columns:repeat(3,1fr); }
-  .why-card,.fn-card { --c:#2563eb; background:#fff; border:1.5px solid rgba(var(--shadow-rgb),.2); border-left:5px solid var(--c); border-radius:12px; padding:14px 16px; box-shadow:0 4px 12px rgba(var(--shadow-rgb),.08); min-width:0; }
-  .cg { --c:#16a34a; } .ca { --c:#d97706; } .cr { --c:#e11d48; } .cp { --c:#7c3aed; }
-  .why-card .wn { display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; border-radius:50%; background:linear-gradient(120deg,var(--accent),var(--accent-light)); color:#fff; font-size:15px; font-weight:800; margin-bottom:6px; }
-  .why-card h4 { font-size:17px; color:#1e293b; margin-bottom:4px; }
-  .why-card p,.fn-body { font-size:15.5px !important; color:#475569 !important; line-height:1.65 !important; font-weight:500 !important; }
-  .fn-card h4 { font-size:18px; color:var(--c); margin-bottom:6px; }
-  .fn-card ul { margin-left:20px; }
-  .fn-card li { font-size:15.5px; line-height:1.8; color:#475569; font-weight:500; }
+  .card-content.compact { padding: 16px 20px; }
+  .card-content.compact p { font-size: 14.5px; line-height: 1.7; margin-bottom: 10px; }
+  .card-content.compact li { font-size: 14px; line-height: 1.7; }
+  .card-content.compact h4 { font-size: 15px; margin: 14px 0 6px; }
+  .card-content.compact .code-block { margin: 8px 0; }
+  .card-content.compact .code-block pre { padding: 11px 14px; }
+  .card-content.compact .code-block code { font-size: 12.5px; line-height: 1.55; }
+  .card-content.compact table th, .card-content.compact table td { padding: 8px 12px !important; font-size: 13px !important; }
+  .card-content.compact .tip, .card-content.compact .note, .card-content.compact .warning, .card-content.compact .remember { padding: 10px 14px; font-size: 13.5px; margin: 8px 0; line-height: 1.6; }
+  .header { padding: 34px 36px; margin-bottom: 30px; }
+  .header h1 { font-size: 28px; }
+  .header p { font-size: 15px; margin-bottom: 18px; }
+  .section-divider { margin: 34px 0 16px; }
+  .section-divider span { font-size: 19px; }
+  .card { margin-bottom: 16px; }
 
-  /* ACID */
-  .acid-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; }
-  .acid-card { --c:#2563eb; background:#fff; border:2px solid var(--c); border-radius:14px; padding:18px 14px; text-align:center; box-shadow:0 6px 16px rgba(var(--shadow-rgb),.1); }
-  .acid-letter { font-size:50px; font-weight:900; line-height:1; color:var(--c); margin-bottom:6px; }
-  .acid-word { font-size:18px; font-weight:800; color:#1e293b; margin-bottom:8px; }
-  .acid-def { font-size:15px; line-height:1.6; color:#475569; font-weight:500; }
+  .flow { display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin:10px 0; }
+  .flow .step { padding:7px 13px; border-radius:8px; font-weight:700; font-size:12.5px; }
+  .flow .arrow { color:#94a3b8; font-weight:900; }
+  .c-src{background:#dbeafe;color:#1e3a8a} .c-proc{background:#ede9fe;color:#5b21b6} .c-dst{background:#d1fae5;color:#065f46} .c-warn{background:#fef3c7;color:#92400e} .c-bad{background:#ffe4e6;color:#9f1239}
+  .ans { border-left:4px solid #059669; background:#f0fdf4; border-radius:0 10px 10px 0; padding:2px 14px 6px; margin:8px 0 14px; }
+  .ans > .alabel { display:inline-block; font-size:10.5px; font-weight:900; letter-spacing:.6px; text-transform:uppercase; color:#fff; background:linear-gradient(120deg,#059669,#10b981); padding:2px 10px; border-radius:20px; margin:8px 0 4px; }
 
-  /* DO / DON'T lists */
-  .adv-list { list-style:none; }
-  .adv-list li { display:flex; align-items:flex-start; gap:10px; padding:10px 0; border-bottom:1px solid rgba(0,0,0,.07); font-size:15.5px; color:#334155; line-height:1.65; font-weight:500; margin:0; }
-  .adv-list li:last-child { border-bottom:none; }
-  .adv-icon { font-size:18px; flex-shrink:0; }
-  .adv-list strong { color:#1e293b; }
-  .badge { display:inline-block; color:#fff; font-size:13px; font-weight:800; padding:3px 12px; border-radius:20px; white-space:nowrap; }
-  .bg-blue{background:#2563eb} .bg-green{background:#16a34a} .bg-orange{background:#ea580c} .bg-purple{background:#7c3aed} .bg-red{background:#dc2626} .bg-yellow{background:#ca8a04}
-  @media (max-width:760px) { .grid2,.grid3,.summary-grid { grid-template-columns:1fr; } .acid-grid { grid-template-columns:1fr 1fr; } .header h1 { font-size:27px; } .card-body { padding:16px; } }
+  .marks { list-style:none; margin:4px 0 !important; padding:0; display:flex; flex-direction:column; gap:7px; }
+  .marks li { display:flex; align-items:flex-start; gap:10px; border-radius:10px; padding:9px 12px; font-size:13.5px !important; line-height:1.55 !important; border:1.5px solid var(--mb); background:var(--mbg); color:#334155; }
+  .marks li::before { content:var(--mi); flex-shrink:0; width:20px; height:20px; border-radius:6px; background:var(--mc); color:#fff; font-size:12px; font-weight:900; display:flex; align-items:center; justify-content:center; margin-top:1px; }
+  .marks.do { --mb:#bbf7d0; --mbg:linear-gradient(160deg,#f0fdf4,#ecfdf5); --mc:linear-gradient(120deg,#059669,#10b981); --mi:'✓'; }
+  .marks.dont { --mb:#fecaca; --mbg:linear-gradient(160deg,#fff1f2,#ffe4e6); --mc:linear-gradient(120deg,#dc2626,#f43f5e); --mi:'✕'; }
+  .sec-tag { display:inline-block; font-size:10.5px; font-weight:900; letter-spacing:.5px; text-transform:uppercase; color:#fff; padding:3px 11px; border-radius:20px; margin-bottom:8px; }
+  .sec-tag.do { background:linear-gradient(120deg,#059669,#10b981); } .sec-tag.dont { background:linear-gradient(120deg,#dc2626,#f43f5e); }
 </style>
-</head>
 <body>
-<div class="wrap">
+  <div class="container">
 
-<!-- HEADER -->
-<div class="header">
-  <span class="tag">SQL Deep Dive · Part 17</span>
-  <h1>17. 🔁 SQL Transactions — Complete Guide</h1>
-  <p>ACID, <strong>BEGIN / COMMIT / ROLLBACK</strong>, SAVEPOINTs, isolation levels, locks, deadlocks, best practices and a real e-commerce example — <strong>PostgreSQL syntax.</strong></p>
-  <div class="chips"><span>12 topics</span><span>ACID · MVCC · WAL</span><span>Isolation levels</span><span>Locks &amp; deadlocks</span></div>
-  <nav class="toc">
-    <a class="crit" href="#s1">🔴 What is a Transaction?</a>
-    <a class="crit" href="#s2">🔴 Why Use?</a>
-    <a class="crit" href="#s3">🔴 ACID</a>
-    <a href="#s4">🟡 Lifecycle</a>
-    <a class="crit" href="#s5">🔴 BEGIN/COMMIT/ROLLBACK</a>
-    <a href="#s6">🟡 SAVEPOINT</a>
-    <a href="#s7">🟡 Auto vs Manual</a>
-    <a class="crit" href="#s8">🔴 Isolation Levels</a>
-    <a href="#s9">🟡 Locks</a>
-    <a href="#s10">🟡 Deadlock</a>
-    <a class="crit" href="#s11">🔴 Best Practices</a>
-    <a class="crit" href="#s12">🔴 Real Example</a>
-  </nav>
-</div>
+    <div class="header">
+      <span class="tag">SQL · POSTGRESQL · TRANSACTIONS</span>
+      <h1>🔁 PostgreSQL Transactions</h1>
+      <p>Treat multiple SQL operations as one unit of work: <code style="background:rgba(255,255,255,.15);padding:1px 6px;border-radius:4px">BEGIN</code>, <code style="background:rgba(255,255,255,.15);padding:1px 6px;border-radius:4px">COMMIT</code>, <code style="background:rgba(255,255,255,.15);padding:1px 6px;border-radius:4px">ROLLBACK</code>, <code style="background:rgba(255,255,255,.15);padding:1px 6px;border-radius:4px">SAVEPOINT</code>, ACID and isolation levels — with worked answers to the practice questions.</p>
 
-<div class="intro-summary">
-  <div class="intro-summary-title">🧩 Key Terms at a Glance</div>
-  <div class="summary-grid">
-    <div class="summary-item summary-blue"><div class="summary-icon">🔁</div><div class="summary-text"><strong>Transaction:</strong> a group of statements treated as one unit — all succeed or all are undone.</div></div>
-    <div class="summary-item summary-purple"><div class="summary-icon">🧪</div><div class="summary-text"><strong>ACID:</strong> Atomicity, Consistency, Isolation, Durability — the reliability guarantees.</div></div>
-    <div class="summary-item summary-green"><div class="summary-icon">✅</div><div class="summary-text"><strong>BEGIN · COMMIT · ROLLBACK:</strong> start, save permanently, or undo everything.</div></div>
-    <div class="summary-item summary-teal"><div class="summary-icon">📍</div><div class="summary-text"><strong>SAVEPOINT:</strong> a named checkpoint — roll back part of a transaction and keep going.</div></div>
-    <div class="summary-item summary-amber"><div class="summary-icon">🔒</div><div class="summary-text"><strong>Isolation &amp; locks:</strong> default <code>READ COMMITTED</code>; <code>FOR UPDATE</code> locks rows.</div></div>
-    <div class="summary-item summary-pink"><div class="summary-icon">💥</div><div class="summary-text"><strong>Deadlock:</strong> circular lock wait — Postgres kills one transaction (<code>40P01</code>); retry it.</div></div>
-  </div>
-</div>
+      <details class="topic-dropdown">
+        <summary>📁 MERN / JS Topics</summary>
+        <div class="topic-menu">
+          <span class="group-label">Node / Express</span>
+          <a href="interview-error-handling.html">🧯 Error Handling (Plain JS)</a>
+          <a href="interview-zod-validation.html">✅ Zod Validation (Plain JS)</a>
+          <a href="interview-crud-api.html">🔧 Express + Mongoose CRUD API</a>
+          <span class="group-label">Practice Sets</span>
+          <a href="interview-array-patterns-25.html">🧩 25 Array/String Pattern Questions</a>
+          <a href="interview-array-patterns-25.html">🧩 25 Array/String Pattern Questions</a>
+          <a href="interview-js-dsa-80.html">🧠 80 JS + DSA Coding Questions</a>
+          <a href="interview-mern-practice-70.html">🏋️ 78 MERN Practice Questions</a>
+          <span class="group-label">CSS</span>
+          <a href="interview-css-positioning.html">📐 Positioning &amp; Responsive Cheat Sheet</a>
+          <span class="group-label">Next.js</span>
+          <a href="interview-nextjs-components.html">🧩 Server vs Client Components</a>
+          <a href="interview-nextjs-data.html">📡 Data, Caching &amp; UI States</a>
+          <a href="interview-nextjs-routing.html">🧱 Advanced Routing (App Router)</a>
+          <a href="interview-nextjs-config.html">🔐 Config, Env Vars &amp; Secrets</a>
+          <a href="interview-nextjs-structure.html">🗂️ Project Structure</a>
+          <a href="interview-nextjs-qa.html">Next.js Interview Q&amp;A</a>
+          <span class="group-label">React / JavaScript</span>
+          <a href="react-interview-challenges.html">⚛️ React Interview Challenges</a>
+          <a href="interview-set2.html">🎙️ Interview Set 2 (4–5 yrs)</a>
+          <a href="interview-set-basic.html">🎙️ Interview — Basic/Medium (60 min)</a>
+          <a href="interview-forms.html">📝 React Forms Deep Dive</a>
+          <a href="interview-routing.html">🧭 React Router Interview</a>
+          <span class="group-label">MongoDB</span>
+          <a href="mongodb-notes.html">🍃 MongoDB &amp; Mongoose Notes</a>
+          <a href="mongodb-query-syntax.html">🧭 Query Operator Syntax</a>
+                    <span class="group-label">SQL</span>
+          <a href="interview-sql-cte.html">🔗 SQL CTEs — Compact Notes</a>
+          <a href="interview-sql-null-case.html">❓ NULL, COALESCE &amp; CASE WHEN</a>
+          <a href="interview-sql-distinct.html">🔎 SQL DISTINCT</a>
+          <a href="interview-sql-date-time.html">📅 PostgreSQL Date &amp; Time Functions</a>
+          <a href="interview-sql-window-functions.html">🪟 PostgreSQL Window Functions</a>
+          <a href="interview-sql-joins.html">🔀 SQL Joins — Visual Notes</a>
+          <a href="interview-sql-subqueries.html">🔍 SQL Subqueries — Master Guide</a>
+          <a href="interview-sql-functions.html">⚙️ PostgreSQL Functions</a>
+          <a href="interview-sql-triggers.html">⚡ PostgreSQL Triggers</a>
+          <a href="interview-sql-procedures.html">📦 PostgreSQL Stored Procedures</a>
+          <a href="interview-sql-compare.html">🧭 Function vs Trigger vs Procedure</a>
+          <a href="interview-sql-normalization.html">🗂️ SQL Normalization</a>
+          <a class="current" href="interview-sql-transactions.html">🔁 PostgreSQL Transactions</a>
+          <a href="interview-sql-date-time.html">📅 PostgreSQL Date &amp; Time Functions</a>
+          <a href="interview-sql-window-functions.html">🪟 PostgreSQL Window Functions</a>
+          <span class="group-label">SQL</span>
+          <a href="interview-sql-cte.html">🔗 SQL CTEs — Compact Notes</a>
+          <a href="interview-sql-null-case.html">❓ NULL, COALESCE &amp; CASE WHEN</a>
+          <a href="interview-sql-distinct.html">🔎 SQL DISTINCT</a>
+          <span class="group-label">PostgreSQL</span>
+          <a href="postgresql-data-types.html">🐘 PostgreSQL Data Types &amp; Tables</a>
+          <a href="postgresql-specific-types.html">🐘 PostgreSQL-Specific Types</a>
+        
+        
+        </div>
+      </details>
 
-<!-- 1 -->
-<div class="card" id="s1">
-  <div class="card-title"><span class="topic-num">1</span> What is a Transaction?</div>
-  <div class="card-body">
-    <div class="short-answer">A transaction is an <strong>all-or-nothing operation</strong>. Transfer ₹5,000 from Account A to B — both the debit and the credit must succeed together, or neither happens.</div>
-
-    <div class="interview">
-      <p><span class="qlabel">Q:</span> What is a transaction in SQL?</p>
-      <p><span class="ans-label">A:</span> A transaction is a group of one or more SQL statements treated as a single unit of work. Either all of them succeed and are saved with <code>COMMIT</code>, or all are undone with <code>ROLLBACK</code> — no in-between state is ever visible.</p>
+      <div class="toc"><a onclick="document.getElementById('why').scrollIntoView({behavior:'smooth'});return false;">Why</a><a onclick="document.getElementById('commands').scrollIntoView({behavior:'smooth'});return false;">Commands</a><a onclick="document.getElementById('commit').scrollIntoView({behavior:'smooth'});return false;">COMMIT</a><a onclick="document.getElementById('rollback').scrollIntoView({behavior:'smooth'});return false;">ROLLBACK</a><a onclick="document.getElementById('savepoint').scrollIntoView({behavior:'smooth'});return false;">SAVEPOINT</a><a onclick="document.getElementById('acid').scrollIntoView({behavior:'smooth'});return false;">ACID</a><a onclick="document.getElementById('lifecycle').scrollIntoView({behavior:'smooth'});return false;">Lifecycle</a><a onclick="document.getElementById('isolation').scrollIntoView({behavior:'smooth'});return false;">Isolation</a><a onclick="document.getElementById('locks').scrollIntoView({behavior:'smooth'});return false;">Locks</a><a onclick="document.getElementById('deadlock').scrollIntoView({behavior:'smooth'});return false;">Deadlock</a><a onclick="document.getElementById('order').scrollIntoView({behavior:'smooth'});return false;">Order Example</a><a onclick="document.getElementById('best').scrollIntoView({behavior:'smooth'});return false;">Best Practices</a><a onclick="document.getElementById('practice').scrollIntoView({behavior:'smooth'});return false;">Practice + Answers</a></div>
     </div>
 
-    <div class="flow">
-      <div class="flow-row"><span class="flow-label">Classic bank-transfer problem — without a transaction</span>
-        <div class="step c-src">Step 1<small>Deduct ₹5,000 from A ✓</small></div><span class="arrow">→</span>
-        <div class="step c-bad">💥 System crashes</div><span class="arrow">→</span>
-        <div class="step c-bad">A lost ₹5,000, B got nothing</div></div>
-      <div class="flow-row"><span class="flow-label">The same crash — with a transaction</span>
-        <div class="step c-src">Step 1<small>Deduct ₹5,000 from A</small></div><span class="arrow">→</span>
-        <div class="step c-bad">💥 System crashes</div><span class="arrow">→</span>
-        <div class="step c-dst">Everything rolled back — A keeps its money ✅</div></div>
-    </div>
-  </div>
-</div>
+<div class="card"><div class="card-content compact">
+        <p>A <strong>transaction</strong> is a group of SQL operations treated as a single unit of work. Either all operations are successfully completed, or none of them are applied.</p>
+        <ul><li>If all operations succeed → <code>COMMIT</code> (save changes).</li><li>If something fails → <code>ROLLBACK</code> (undo changes).</li></ul>
+</div></div>
 
-<!-- 2 -->
-<div class="card" id="s2">
-  <div class="card-title"><span class="topic-num">2</span> Why Do We Use Transactions?</div>
-  <div class="card-body">
-    <div class="grid2">
-      <div class="why-card"><span class="wn">1</span><h4>Data integrity across steps</h4><p>When an operation spans several statements, transactions guarantee they all complete or all undo — no partial updates.</p></div>
-      <div class="why-card"><span class="wn">2</span><h4>Recovery from failures</h4><p>Server crash, network drop or app error mid-operation — the database returns to its last consistent state automatically.</p></div>
-      <div class="why-card"><span class="wn">3</span><h4>Concurrent access safety</h4><p>User A's half-done update is invisible to User B until it is committed.</p></div>
-      <div class="why-card"><span class="wn">4</span><h4>Consistent business operations</h4><p>Order placement = reduce inventory + create order + charge payment. All three together, or none.</p></div>
-    </div>
-    <div class="fn-card">
-      <h4>📦 Real-world scenarios needing transactions</h4>
-      <ul>
-        <li>💰 Bank transfer (debit + credit must pair)</li>
-        <li>🛒 E-commerce order (stock + order + payment)</li>
-        <li>✈️ Flight booking (seat + payment + confirmation)</li>
-        <li>📊 Payroll (calculate + update all salaries atomically)</li>
-        <li>🔄 Data migration (transform + insert + delete old)</li>
-        <li>🏦 Ledger entries (debit must always equal credit)</li>
-      </ul>
-    </div>
-  </div>
-</div>
-
-<!-- 3 -->
-<div class="card" id="s3">
-  <div class="card-title"><span class="topic-num">3</span> ACID Properties</div>
-  <div class="card-body">
-    <p>ACID is the set of four properties that make transactions reliable. PostgreSQL is fully ACID-compliant.</p>
-    <div class="acid-grid">
-      <div class="acid-card" style="--c:#2563eb"><div class="acid-letter">A</div><div class="acid-word">Atomicity</div><div class="acid-def">All statements succeed or none do. If step 5 of 10 fails, steps 1–4 are rolled back automatically.</div></div>
-      <div class="acid-card" style="--c:#16a34a"><div class="acid-letter">C</div><div class="acid-word">Consistency</div><div class="acid-def">The database moves from one valid state to another. Constraints and rules hold before AND after.</div></div>
-      <div class="acid-card" style="--c:#7c3aed"><div class="acid-letter">I</div><div class="acid-word">Isolation</div><div class="acid-def">Concurrent transactions don't see each other's uncommitted changes.</div></div>
-      <div class="acid-card" style="--c:#ea580c"><div class="acid-letter">D</div><div class="acid-word">Durability</div><div class="acid-def">Once committed, data is permanent — even if the server crashes right after. WAL is flushed before COMMIT is confirmed.</div></div>
-    </div>
-    <div class="table-scroll"><table>
-      <tr><th>Property</th><th>Guarantees</th><th>PostgreSQL mechanism</th></tr>
-      <tr><td><span class="badge bg-blue">Atomicity</span></td><td>All or nothing</td><td>ROLLBACK + MVCC (aborted row versions are simply invisible)</td></tr>
-      <tr><td><span class="badge bg-green">Consistency</span></td><td>Valid state → valid state</td><td>Constraints, triggers, CHECK</td></tr>
-      <tr><td><span class="badge bg-purple">Isolation</span></td><td>Transactions don't interfere</td><td>MVCC (Multi-Version Concurrency Control)</td></tr>
-      <tr><td><span class="badge bg-orange">Durability</span></td><td>Committed data survives crashes</td><td>WAL (Write-Ahead Logging), fsync</td></tr>
-    </table></div>
-    <div class="interview">
-      <p><span class="qlabel">Q:</span> What does ACID stand for, and how does PostgreSQL provide it?</p>
-      <p><span class="ans-label">A:</span> Atomicity (all-or-nothing), Consistency (valid state transitions), Isolation (no interference between concurrent transactions) and Durability (committed data survives crashes). PostgreSQL achieves isolation through MVCC and durability through the write-ahead log (WAL).</p>
-    </div>
-  </div>
-</div>
-
-<!-- 4 -->
-<div class="card" id="s4">
-  <div class="card-title"><span class="topic-num">4</span> Transaction Lifecycle</div>
-  <div class="card-body">
-    <div class="flow">
-      <div class="flow-row"><span class="flow-label">Success path</span>
-        <div class="step c-src">▶ BEGIN<small>transaction starts</small></div><span class="arrow">→</span>
-        <div class="step c-proc">⚡ EXECUTE<small>changes invisible to others</small></div><span class="arrow">→</span>
-        <div class="step c-warn">⚠ VALIDATE<small>constraints checked, locks held</small></div><span class="arrow">→</span>
-        <div class="step c-dst">✓ COMMIT<small>durable, locks released</small></div></div>
-      <div class="flow-row"><span class="flow-label">Failure path</span>
-        <div class="step c-src">▶ BEGIN</div><span class="arrow">→</span>
-        <div class="step c-proc">⚡ EXECUTE</div><span class="arrow">→</span>
-        <div class="step c-bad">❌ Error<small>statement or constraint fails</small></div><span class="arrow">→</span>
-        <div class="step c-bad">↩ ROLLBACK<small>state at BEGIN restored, locks released</small></div></div>
-    </div>
-    <div class="grid2">
-      <div class="fn-card cg"><h4>✅ Success path → COMMIT</h4><p class="fn-body">All statements run without error → constraints pass → <code>COMMIT</code> → changes are permanently written → locks released → other transactions see the new data.</p></div>
-      <div class="fn-card cr"><h4>❌ Failure path → ROLLBACK</h4><p class="fn-body">Any statement fails → <code>ROLLBACK</code> → all changes undone → the database is back to its state at <code>BEGIN</code> → locks released → no data harmed.</p></div>
-    </div>
-    <div class="note">📌 Constraints are checked per statement; only <code>DEFERRABLE</code> constraints wait until <code>COMMIT</code>. What a transaction "sees" depends on its isolation level (Topic 8).</div>
-  </div>
-</div>
-
-<!-- 5 -->
-<div class="card" id="s5">
-  <div class="card-title"><span class="topic-num">5</span> BEGIN · COMMIT · ROLLBACK</div>
-  <div class="card-body">
-    <div class="grid3">
-      <div class="fn-card"><h4>▶ BEGIN</h4><p class="fn-body">Starts a transaction block. Every following statement belongs to it until <code>COMMIT</code> or <code>ROLLBACK</code>.<br><br><code>BEGIN;</code><br><code>START TRANSACTION;</code><br><br>Identical in PostgreSQL.</p></div>
-      <div class="fn-card cg"><h4>✅ COMMIT</h4><p class="fn-body">Makes all changes permanent, releases all locks, and lets other transactions see the data.<br><br><code>COMMIT;</code><br><code>COMMIT WORK;</code><br><br>After COMMIT, changes cannot be undone.</p></div>
-      <div class="fn-card cr"><h4>↩ ROLLBACK</h4><p class="fn-body">Undoes all changes since <code>BEGIN</code> and releases all locks.<br><br><code>ROLLBACK;</code><br><code>ROLLBACK WORK;</code><br><br>Called on error or to cancel the operation.</p></div>
-    </div>
-    <div class="code-block" data-file="begin_commit_rollback.sql" data-lang="SQL" data-hl="2,5,8,11">
-<pre><code>-- Basic transaction structure
-BEGIN;
-  UPDATE accounts SET balance = balance - 5000 WHERE id = 1;
-  UPDATE accounts SET balance = balance + 5000 WHERE id = 2;
-COMMIT;                    -- both succeed → save permanently
-
--- Rollback on error
-BEGIN;
-  UPDATE accounts SET balance = balance - 5000 WHERE id = 1;
-  -- error occurs here...
-ROLLBACK;                  -- undo everything, money safe
-
--- PostgreSQL error state: once an error occurs in a transaction,
--- all later commands fail until ROLLBACK is issued:
--- ERROR: current transaction is aborted, commands ignored until end of transaction block</code></pre>
-    </div>
-  </div>
-</div>
-
-<!-- 6 -->
-<div class="card" id="s6">
-  <div class="card-title"><span class="topic-num">6</span> SAVEPOINT · ROLLBACK TO SAVEPOINT · RELEASE SAVEPOINT</div>
-  <div class="card-body">
-    <div class="short-answer">A savepoint is a <strong>named checkpoint inside a transaction</strong>. Roll back to it and only the work after it is undone — the transaction stays active.</div>
-    <div class="code-block" data-file="savepoint.sql" data-lang="SQL" data-hl="5,9,14,19">
-<pre><code>BEGIN;
-
-  INSERT INTO users (name, email) VALUES ('Aman', 'a@x.com');
-
-  SAVEPOINT after_user;       -- checkpoint 1
-
-  INSERT INTO orders (user_id, total) VALUES (currval('users_id_seq'), 500);
-
-  SAVEPOINT after_order;      -- checkpoint 2
-
-  INSERT INTO payments (order_id, amount) VALUES (currval('orders_id_seq'), 500);
-  -- payment fails!
-
-ROLLBACK TO SAVEPOINT after_order;   -- undo only payment, keep user + order
-
-  INSERT INTO payments (order_id, amount, method)
-  VALUES (currval('orders_id_seq'), 500, 'UPI');    -- retry with UPI
-
-RELEASE SAVEPOINT after_order;      -- clean up the savepoint
-
-COMMIT;                             -- all saved!
-
--- KEY DIFFERENCE:
-ROLLBACK TO SAVEPOINT sp1;  -- undo to sp1, transaction STILL ACTIVE
-ROLLBACK;                   -- undo EVERYTHING, transaction ENDS</code></pre>
-    </div>
-    <div class="tip">💡 Why <code>currval('orders_id_seq')</code> and not <code>lastval()</code>? Sequences are <strong>not rolled back</strong>. After the failed payment insert, <code>lastval()</code> would return the <em>payments</em> sequence value, not the order id. <code>currval('sequence_name')</code> always returns the one you mean (in apps, prefer <code>RETURNING id</code>).</div>
-    <div class="table-scroll"><table>
-      <tr><th>Command</th><th>What it does</th><th>Transaction still active?</th></tr>
-      <tr><td><code>SAVEPOINT name</code></td><td>Creates a named checkpoint inside the transaction</td><td class="yes">✅ Yes</td></tr>
-      <tr><td><code>ROLLBACK TO SAVEPOINT name</code></td><td>Undoes all work done after this savepoint</td><td class="yes">✅ Yes — continues!</td></tr>
-      <tr><td><code>RELEASE SAVEPOINT name</code></td><td>Removes the savepoint, keeps all changes</td><td class="yes">✅ Yes</td></tr>
-      <tr><td><code>ROLLBACK</code></td><td>Undoes everything from BEGIN</td><td class="no">❌ No — ends</td></tr>
-    </table></div>
-  </div>
-</div>
-
-<!-- 7 -->
-<div class="card" id="s7">
-  <div class="card-title"><span class="topic-num">7</span> Auto Commit vs Manual Commit</div>
-  <div class="card-body">
-    <div class="grid2">
-      <div class="fn-card ca"><h4>⚡ Auto Commit (default)</h4><p class="fn-body">PostgreSQL wraps every statement in its own transaction and commits immediately.<br><br><code>UPDATE users SET name='Aman' WHERE id=1;</code><br>→ automatically: BEGIN → UPDATE → COMMIT<br><br>⚠️ Each statement commits independently — no rollback across several statements.</p></div>
-      <div class="fn-card cg"><h4>🛡️ Manual Commit (explicit BEGIN)</h4><p class="fn-body">Write <code>BEGIN</code> yourself to control when changes commit. Several statements run as one atomic unit.<br><br>✅ All succeed together or all roll back together.</p></div>
-    </div>
-    <div class="code-block" data-file="autocommit.sql" data-lang="SQL">
-<pre><code>-- Auto commit: each statement is its own transaction
-UPDATE accounts SET balance = balance - 5000 WHERE id = 1; -- committed!
-UPDATE accounts SET balance = balance + 5000 WHERE id = 2; -- if this fails: money GONE 💸
-
--- Manual commit: safe
-BEGIN;
-  UPDATE accounts SET balance = balance - 5000 WHERE id = 1;
-  UPDATE accounts SET balance = balance + 5000 WHERE id = 2;
-COMMIT;                  -- if the second UPDATE fails → ROLLBACK, A keeps money ✅
-
--- In psql: wrap each statement in an implicit transaction block
-\set AUTOCOMMIT off
-
--- In app code:
--- Python psycopg2:  conn.autocommit = False   (the default)
--- Node.js pg:       client.query('BEGIN')
--- Java JDBC:        conn.setAutoCommit(false)</code></pre>
-    </div>
-  </div>
-</div>
-
-<!-- 8 -->
-<div class="card" id="s8">
-  <div class="card-title"><span class="topic-num">8</span> Transaction Isolation Levels</div>
-  <div class="card-body">
-    <p>Isolation levels control how much one transaction can see of another's concurrent changes. Higher isolation = more safety, usually more conflicts and retries.</p>
-
-    <h3>The three concurrency problems</h3>
-    <div class="grid3">
-      <div class="fn-card cr"><h4>💀 Dirty Read</h4><p class="fn-body">A reads data that B changed but has not committed. If B rolls back, A read data that never officially existed.</p></div>
-      <div class="fn-card ca"><h4>⚠️ Non-Repeatable Read</h4><p class="fn-body">A reads a row, B updates and commits it, A reads the same row again and gets a different value — same query, different result.</p></div>
-      <div class="fn-card ca"><h4>👻 Phantom Read</h4><p class="fn-body">A runs a range query, B inserts a matching row and commits, A repeats the query and sees a new "phantom" row.</p></div>
-    </div>
-
-    <div class="table-scroll"><table>
-      <tr><th>Isolation Level</th><th>Dirty Read</th><th>Non-Repeatable</th><th>Phantom</th><th>In PostgreSQL</th></tr>
-      <tr><td><span class="badge bg-red">READ UNCOMMITTED</span></td><td class="no">Possible*</td><td class="no">Possible</td><td class="no">Possible</td><td>Treated as READ COMMITTED — dirty reads never happen</td></tr>
-      <tr><td><span class="badge bg-orange">READ COMMITTED</span></td><td class="yes">Prevented</td><td class="no">Possible</td><td class="no">Possible</td><td><strong>Default.</strong> Each statement sees a fresh snapshot</td></tr>
-      <tr><td><span class="badge bg-yellow">REPEATABLE READ</span></td><td class="yes">Prevented</td><td class="yes">Prevented</td><td class="no">Possible*</td><td>One snapshot per transaction — phantoms are also prevented</td></tr>
-      <tr><td><span class="badge bg-green">SERIALIZABLE</span></td><td class="yes">Prevented</td><td class="yes">Prevented</td><td class="yes">Prevented</td><td>Strictest; may fail with <code>40001</code> — retry</td></tr>
-    </table></div>
-    <div class="note">📌 *The first three columns show the <strong>SQL standard</strong>. PostgreSQL is stricter: <code>READ UNCOMMITTED</code> behaves as <code>READ COMMITTED</code>, and <code>REPEATABLE READ</code> already prevents phantom reads. Thanks to <strong>MVCC</strong>, readers never block writers and writers never block readers.</div>
-
-    <div class="code-block" data-file="isolation.sql" data-lang="SQL">
-<pre><code>BEGIN TRANSACTION ISOLATION LEVEL READ COMMITTED;    -- default
-BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ;
-BEGIN TRANSACTION ISOLATION LEVEL SERIALIZABLE;
-
--- Or set it right after BEGIN (before any query)
-BEGIN;
-SET TRANSACTION ISOLATION LEVEL SERIALIZABLE;
-
--- Check the current level
-SHOW transaction_isolation;
-
--- Use SERIALIZABLE for critical financial operations
-BEGIN TRANSACTION ISOLATION LEVEL SERIALIZABLE;
-  SELECT balance FROM accounts WHERE id = 1;
-  UPDATE accounts SET balance = balance - 500 WHERE id = 1;
-COMMIT;   -- may fail with serialization_failure (40001): retry the transaction</code></pre>
-    </div>
-
-    <div class="interview">
-      <p><span class="qlabel">Q:</span> What is PostgreSQL's default isolation level, and which anomalies does it allow?</p>
-      <p><span class="ans-label">A:</span> <code>READ COMMITTED</code>. It prevents dirty reads, but a repeated query inside the same transaction can see other transactions' committed changes (non-repeatable and phantom reads). Use <code>REPEATABLE READ</code> or <code>SERIALIZABLE</code> when you need a stable view.</p>
-    </div>
-  </div>
-</div>
-
-<!-- 9 -->
-<div class="card" id="s9">
-  <div class="card-title"><span class="topic-num">9</span> Locks &amp; Concurrency (Basic)</div>
-  <div class="card-body">
-    <p>MVCC handles most read/write scenarios without locks, but write/write conflicts need explicit locking. PostgreSQL provides row-level locks through <code>SELECT … FOR</code>.</p>
-    <div class="grid2">
-      <div class="fn-card"><h4>🔓 Shared lock — FOR SHARE</h4><p class="fn-body">Many transactions can hold a shared lock at once; it blocks writers only.<br><br><code>SELECT * FROM orders WHERE id=1 FOR SHARE;</code></p></div>
-      <div class="fn-card cp"><h4>🔒 Exclusive lock — FOR UPDATE</h4><p class="fn-body">Only one transaction can hold it. Others wait until it's released at COMMIT / ROLLBACK.<br><br><code>SELECT * FROM orders WHERE id=1 FOR UPDATE;</code></p></div>
-    </div>
-    <div class="code-block" data-file="locks.sql" data-lang="SQL">
-<pre><code>-- FOR UPDATE: lock the row before modifying it (prevents lost updates)
-BEGIN;
-  SELECT balance FROM accounts WHERE id = 1 FOR UPDATE;
-  UPDATE accounts SET balance = balance - 500 WHERE id = 1;
-COMMIT;
-
--- NOWAIT: fail immediately if the row is locked
-SELECT * FROM accounts WHERE id = 1 FOR UPDATE NOWAIT;
--- ERROR: could not obtain lock on row in relation "accounts"
-
--- SKIP LOCKED: skip locked rows (perfect for job queues)
-SELECT * FROM tasks
-WHERE  status = 'pending'
-ORDER BY id
-LIMIT  1
-FOR UPDATE SKIP LOCKED;  -- pick the next unlocked task safely
-
--- View current locks
-SELECT pid, relation::regclass, mode, granted
-FROM   pg_locks WHERE relation IS NOT NULL;</code></pre>
-    </div>
-  </div>
-</div>
-
-<!-- 10 -->
-<div class="card" id="s10">
-  <div class="card-title"><span class="topic-num">10</span> Deadlock (Basic)</div>
-  <div class="card-body">
-    <div class="short-answer">A deadlock is a <strong>circular wait</strong>: two transactions each hold a lock the other needs. PostgreSQL detects it automatically and kills one transaction (the "victim") with error <code>40P01</code>.</div>
-
-    <div class="flow">
-      <div class="flow-row"><span class="flow-label">How a deadlock happens</span>
-        <div class="step c-src">Transaction A<small>holds Row 1</small></div><span class="arrow">→</span>
-        <div class="step c-bad">wants Row 2<small>waiting for B</small></div></div>
-      <div class="flow-row">
-        <div class="step c-proc">Transaction B<small>holds Row 2</small></div><span class="arrow">→</span>
-        <div class="step c-bad">wants Row 1<small>waiting for A</small></div><span class="arrow">→</span>
-        <div class="step c-warn">ERROR: deadlock detected<small>one is rolled back</small></div></div>
-    </div>
-
-    <div class="grid2">
-      <div class="code-block" data-file="session_a.sql" data-lang="SQL">
-<pre><code>BEGIN;
-UPDATE accounts
-SET balance = balance - 100
-WHERE id = 1;   -- holds row 1
-
-UPDATE accounts
-SET balance = balance + 100
-WHERE id = 2;   -- WAITS for B</code></pre>
-      </div>
-      <div class="code-block" data-file="session_b.sql" data-lang="SQL">
-<pre><code>BEGIN;
-UPDATE accounts
-SET balance = balance - 200
-WHERE id = 2;   -- holds row 2
-
-UPDATE accounts
-SET balance = balance + 200
-WHERE id = 1;   -- WAITS for A</code></pre>
+    <div class="section-divider" id="why"><span>1. Why do we use Transactions?</span></div>
+    <div class="card">
+      <div class="card-content compact">
+        <p>Transactions help maintain data consistency and prevent incomplete database operations. Real-world examples:</p>
+        <div class="table-scroll"><table><tr><th>Area</th><th>Example</th></tr><tr><td>Banking</td><td>Transfer money between accounts.</td></tr><tr><td>E-commerce</td><td>Place an order and update product stock.</td></tr><tr><td>Payment systems</td><td>Deduct payment and update payment status.</td></tr><tr><td>Employee management</td><td>Update multiple employee records together.</td></tr></table></div>
+        <h4>Example: bank money transfer</h4>
+        <p>Rahul transfers ₹5,000 to Amit. Two operations are required: deduct ₹5,000 from Rahul, then add ₹5,000 to Amit. What if the first succeeds but the second fails? Without a transaction, money could be deducted without reaching Amit.</p>
+        <div class="remember">A transaction ensures both operations succeed or both are rolled back.</div>
       </div>
     </div>
-    <div class="code-block" data-file="deadlock_fix.sql" data-lang="SQL" data-hl="3,4,5">
-<pre><code>-- Fix: always lock rows in a consistent order (lowest id first)
-BEGIN;
-  SELECT * FROM accounts
-  WHERE  id IN (1, 2)
-  ORDER BY id            -- same order in ALL transactions
-  FOR UPDATE;
-  UPDATE accounts SET balance = balance - 100 WHERE id = 1;
-  UPDATE accounts SET balance = balance + 100 WHERE id = 2;
-COMMIT;</code></pre>
-    </div>
-    <div class="warning">⚠️ <strong>Your application must handle deadlocks.</strong> PostgreSQL rolls back the victim and raises error code <code>40P01</code>. Catch it and <strong>retry the whole transaction</strong> — never assume it won't happen.</div>
-    <div class="interview">
-      <p><span class="qlabel">Q:</span> What is a deadlock and how do you prevent it?</p>
-      <p><span class="ans-label">A:</span> Two transactions wait for each other's locks in a cycle. PostgreSQL detects it and aborts one with <code>40P01</code>. Prevent it by locking rows in a consistent order, keeping transactions short, and retrying the aborted transaction in the application.</p>
-    </div>
-  </div>
-</div>
 
-<!-- 11 -->
-<div class="card" id="s11">
-  <div class="card-title"><span class="topic-num">11</span> Best Practices</div>
-  <div class="card-body">
-    <div class="grid2">
-      <div class="fn-card cg">
-        <h4>✅ DO</h4>
-        <ul class="adv-list">
-          <li><span class="adv-icon">⚡</span><div><strong>Keep transactions short</strong> — lock time = blocked time for other users. Do the minimum inside <code>BEGIN…COMMIT</code>.</div></li>
-          <li><span class="adv-icon">🛡️</span><div><strong>Always handle errors and ROLLBACK</strong> — catch exceptions in app code. Leaving a transaction open is dangerous.</div></li>
-          <li><span class="adv-icon">📋</span><div><strong>Use SAVEPOINTs for partial recovery</strong> — in batch jobs, savepoint per item so one failure doesn't cancel the batch.</div></li>
-          <li><span class="adv-icon">🔒</span><div><strong>Lock in consistent order</strong> — e.g. by primary key ASC — to prevent deadlocks.</div></li>
-          <li><span class="adv-icon">🔄</span><div><strong>Retry on <code>40P01</code> and <code>40001</code></strong> — deadlock victims and serialization failures must be retried.</div></li>
-          <li><span class="adv-icon">📊</span><div><strong>Choose the right isolation level</strong> — <code>READ COMMITTED</code> is fine for most work; use <code>SERIALIZABLE</code> only when needed.</div></li>
-        </ul>
-      </div>
-      <div class="fn-card cr">
-        <h4>❌ DON'T</h4>
-        <ul class="adv-list">
-          <li><span class="adv-icon">🐢</span><div><strong>Don't do heavy work inside a transaction</strong> — external APIs, emails or long reports hold locks the whole time.</div></li>
-          <li><span class="adv-icon">👻</span><div><strong>Don't leave transactions open</strong> — "idle in transaction" sessions hold locks and block VACUUM cleanup. Consider <code>idle_in_transaction_session_timeout</code>.</div></li>
-          <li><span class="adv-icon">🎭</span><div><strong>Don't ignore transaction errors</strong> — after an error the transaction is aborted; every command fails until you ROLLBACK.</div></li>
-          <li><span class="adv-icon">🔄</span><div><strong>Don't try to nest transactions</strong> — PostgreSQL has no true nesting; a second <code>BEGIN</code> only warns. Use SAVEPOINTs.</div></li>
-          <li><span class="adv-icon">💥</span><div><strong>Don't use SERIALIZABLE everywhere</strong> — more conflicts and retries. Profile first, escalate only when needed.</div></li>
-        </ul>
+    <div class="section-divider" id="commands"><span>2. Transaction Commands</span></div>
+    <div class="card">
+      <div class="card-content compact">
+        <p>PostgreSQL provides four important transaction commands.</p>
+        <div class="table-scroll"><table><tr><th>Command</th><th>Purpose</th></tr><tr><td><code>BEGIN</code></td><td>Starts a transaction</td></tr><tr><td><code>COMMIT</code></td><td>Permanently saves changes</td></tr><tr><td><code>ROLLBACK</code></td><td>Undoes uncommitted changes</td></tr><tr><td><code>SAVEPOINT</code></td><td>Creates a rollback point inside a transaction</td></tr></table></div>
       </div>
     </div>
+
+    <div class="section-divider" id="commit"><span>3. BEGIN and COMMIT</span></div>
+    <div class="card">
+      <div class="card-content compact">
+        <p><code>BEGIN</code> starts a transaction, and <code>COMMIT</code> saves all changes.</p>
+        <div class="code-block">
+          <div class="code-bar"><span class="dot dot-red"></span><span class="dot dot-grey"></span><span class="dot dot-green"></span><span class="filename">commit.sql</span></div>
+          <pre><code><span class="kw">BEGIN</span>;
+
+<span class="kw">UPDATE</span> employees
+<span class="kw">SET</span> salary = <span class="num">80000</span>
+<span class="kw">WHERE</span> employee_id = <span class="num">1</span>;
+
+<span class="kw">UPDATE</span> employees
+<span class="kw">SET</span> salary = <span class="num">90000</span>
+<span class="kw">WHERE</span> employee_id = <span class="num">2</span>;
+
+<span class="kw">COMMIT</span>;</code></pre>
+        </div>
+        <p>Both salary updates are saved together.</p>
+        <div class="remember"><strong>COMMIT:</strong> once committed, the changes become permanent within the database transaction.</div>
+      </div>
+    </div>
+
+    <div class="section-divider" id="rollback"><span>4. ROLLBACK</span></div>
+    <div class="card">
+      <div class="card-content compact">
+        <p><code>ROLLBACK</code> cancels all changes made in the current uncommitted transaction.</p>
+        <div class="code-block">
+          <div class="code-bar"><span class="dot dot-red"></span><span class="dot dot-grey"></span><span class="dot dot-green"></span><span class="filename">rollback.sql</span></div>
+          <pre><code><span class="kw">BEGIN</span>;
+
+<span class="kw">UPDATE</span> employees
+<span class="kw">SET</span> salary = <span class="num">100000</span>
+<span class="kw">WHERE</span> employee_id = <span class="num">1</span>;
+
+<span class="kw">ROLLBACK</span>;</code></pre>
+        </div>
+        <p>Suppose the original salary was ₹70,000:</p>
+        <div class="flow"><span class="step c-src">Before transaction: ₹70,000</span><span class="arrow">→</span><span class="step c-warn">After UPDATE: ₹1,00,000</span><span class="arrow">→</span><span class="step c-dst">After ROLLBACK: ₹70,000 (changes reverted)</span></div>
+        <div class="warning"><strong>Important:</strong> rollback only reverses changes that haven’t already been committed.</div>
+      </div>
+    </div>
+
+    <div class="section-divider" id="savepoint"><span>5. SAVEPOINT</span></div>
+    <div class="card">
+      <div class="card-content compact">
+        <p>A <code>SAVEPOINT</code> creates a checkpoint inside a transaction. You can roll back to that checkpoint without cancelling the entire transaction.</p>
+        <div class="code-block">
+          <div class="code-bar"><span class="dot dot-red"></span><span class="dot dot-grey"></span><span class="dot dot-green"></span><span class="filename">savepoint.sql</span></div>
+          <pre><code><span class="kw">BEGIN</span>;
+
+<span class="kw">UPDATE</span> employees
+<span class="kw">SET</span> salary = <span class="num">80000</span>
+<span class="kw">WHERE</span> employee_id = <span class="num">1</span>;
+
+<span class="kw">SAVEPOINT</span> sp1;
+
+<span class="kw">UPDATE</span> employees
+<span class="kw">SET</span> salary = <span class="num">90000</span>
+<span class="kw">WHERE</span> employee_id = <span class="num">2</span>;
+
+<span class="kw">ROLLBACK</span> <span class="kw">TO</span> <span class="kw">SAVEPOINT</span> sp1;
+
+<span class="kw">COMMIT</span>;</code></pre>
+        </div>
+        <h4>What happens?</h4>
+        <ol style="margin:6px 0 14px 22px;color:#334155;font-size:15px;line-height:1.8"><li>Employee 1 salary becomes 80,000.</li><li>A savepoint is created.</li><li>Employee 2 salary becomes 90,000.</li><li>Rollback to <code>sp1</code> cancels employee 2’s update.</li><li>Commit saves employee 1’s update.</li></ol>
+        <div class="table-scroll"><table><tr><th>Employee</th><th>Final result</th></tr><tr><td>Employee 1</td><td>80,000</td></tr><tr><td>Employee 2</td><td>Original salary</td></tr></table></div>
+      </div>
+    </div>
+
+    <div class="section-divider" id="acid"><span>6. ACID Properties</span></div>
+    <div class="card">
+      <div class="card-content compact">
+        <p>ACID is the set of four properties that make transactions reliable. PostgreSQL is fully ACID-compliant.</p>
+        <div class="table-scroll"><table><tr><th>Property</th><th>Meaning</th><th>Example</th><th>PostgreSQL mechanism</th></tr><tr><td><strong>A</strong> — Atomicity</td><td>All operations succeed or none do. If step 5 of 10 fails, steps 1–4 are rolled back automatically.</td><td>Both bank transfer operations succeed or fail</td><td><code>ROLLBACK</code> + MVCC (aborted row versions are simply invisible)</td></tr><tr><td><strong>C</strong> — Consistency</td><td>The database moves from one valid state to another; constraints and rules hold before and after.</td><td>Account balance cannot violate defined constraints</td><td>Constraints, triggers, <code>CHECK</code></td></tr><tr><td><strong>I</strong> — Isolation</td><td>Concurrent transactions don’t see each other’s uncommitted changes.</td><td>Two users transferring money simultaneously</td><td>MVCC (Multi-Version Concurrency Control)</td></tr><tr><td><strong>D</strong> — Durability</td><td>Once committed, data is permanent — even if the server crashes right after.</td><td>Payment remains recorded after a database restart</td><td>WAL (Write-Ahead Logging), fsync</td></tr></table></div>
+        <div class="remember"><strong>Remember ACID:</strong> A – Atomicity · C – Consistency · I – Isolation · D – Durability.</div>
+        <div class="note"><strong>Q:</strong> What does ACID stand for, and how does PostgreSQL provide it?</div>
+        <div class="remember"><strong>A:</strong> Atomicity (all-or-nothing), Consistency (valid state transitions), Isolation (no interference between concurrent transactions) and Durability (committed data survives crashes). PostgreSQL achieves isolation through MVCC and durability through the write-ahead log (WAL), which is flushed before <code>COMMIT</code> is confirmed.</div>
+      </div>
+    </div>
+
+    <div class="section-divider" id="lifecycle"><span>7. Transaction Lifecycle</span></div>
+    <div class="card">
+      <div class="card-content compact">
+        <p>Every transaction follows one of two paths: it ends with <code>COMMIT</code> or with <code>ROLLBACK</code>.</p>
+        <div class="flow"><span class="step c-src">▶ BEGIN: transaction starts</span><span class="arrow">→</span><span class="step c-proc">⚡ EXECUTE: changes invisible to others</span><span class="arrow">→</span><span class="step c-warn">⚠ VALIDATE: constraints checked, locks held</span><span class="arrow">→</span><span class="step c-dst">✓ COMMIT: durable, locks released</span></div>
+        <div class="flow"><span class="step c-src">▶ BEGIN</span><span class="arrow">→</span><span class="step c-proc">⚡ EXECUTE</span><span class="arrow">→</span><span class="step c-bad">❌ Error: statement or constraint fails</span><span class="arrow">→</span><span class="step c-bad">↩ ROLLBACK: state at BEGIN restored, locks released</span></div>
+        <div class="table-scroll"><table><tr><th>Path</th><th>What happens</th></tr><tr><td>✅ <strong>Success → COMMIT</strong></td><td>All statements run without error → constraints pass → <code>COMMIT</code> → changes are permanently written → locks released → other transactions see the new data.</td></tr><tr><td>❌ <strong>Failure → ROLLBACK</strong></td><td>Any statement fails → <code>ROLLBACK</code> → all changes undone → the database is back to its state at <code>BEGIN</code> → locks released → no data harmed.</td></tr></table></div>
+        <div class="note"><strong>Note:</strong> constraints are checked per statement; only <code>DEFERRABLE</code> constraints wait until <code>COMMIT</code>. What a transaction “sees” depends on its isolation level.</div>
+        <div class="warning"><strong>PostgreSQL error state:</strong> once an error occurs inside a transaction, every later command fails with “current transaction is aborted, commands ignored until end of transaction block” until you issue <code>ROLLBACK</code>.</div>
+      </div>
+    </div>
+
+    <div class="section-divider" id="isolation"><span>8. Transaction Isolation Levels</span></div>
+    <div class="card">
+      <div class="card-content compact">
+        <p>Isolation controls how concurrent transactions interact with each other. PostgreSQL supports these isolation levels:</p>
+        <div class="table-scroll"><table><tr><th>Isolation level</th><th>Description</th></tr><tr><td>READ UNCOMMITTED</td><td>Treated as READ COMMITTED in PostgreSQL</td></tr><tr><td>READ COMMITTED</td><td>Default isolation level</td></tr><tr><td>REPEATABLE READ</td><td>Same query snapshot throughout the transaction</td></tr><tr><td>SERIALIZABLE</td><td>Strongest isolation; prevents serialization anomalies</td></tr></table></div>
+        <div class="code-block">
+          <div class="code-bar"><span class="dot dot-red"></span><span class="dot dot-grey"></span><span class="dot dot-green"></span><span class="filename">isolation.sql</span></div>
+          <pre><code><span class="kw">BEGIN</span> <span class="kw">TRANSACTION</span>
+<span class="kw">ISOLATION</span> <span class="kw">LEVEL</span> <span class="kw">SERIALIZABLE</span>;
+
+<span class="kw">UPDATE</span> employees
+<span class="kw">SET</span> salary = <span class="num">85000</span>
+<span class="kw">WHERE</span> employee_id = <span class="num">1</span>;
+
+<span class="kw">COMMIT</span>;</code></pre>
+        </div>
+        <h4>When to use</h4>
+        <ul><li><code>READ COMMITTED</code>: general application operations.</li><li><code>REPEATABLE READ</code>: when consistent reads are important.</li><li><code>SERIALIZABLE</code>: when strict transaction consistency is required.</li></ul>
+        <div class="note">Higher isolation can introduce transaction conflicts and retries.</div>
+      </div>
+    </div>
+
+    <div class="section-divider" id="locks"><span>9. Locks &amp; Concurrency</span></div>
+    <div class="card">
+      <div class="card-content compact">
+        <p>MVCC handles most read/write scenarios without locks — readers never block writers and writers never block readers. Write/write conflicts need explicit locking, which PostgreSQL provides through row-level locks with <code>SELECT … FOR</code>.</p>
+        <div class="table-scroll"><table><tr><th>Lock</th><th>What it does</th><th>Example</th></tr><tr><td>🔓 <strong>Shared</strong> — <code>FOR SHARE</code></td><td>Many transactions can hold it at once; blocks writers only.</td><td><code>SELECT * FROM orders WHERE id=1 FOR SHARE;</code></td></tr><tr><td>🔒 <strong>Exclusive</strong> — <code>FOR UPDATE</code></td><td>Only one transaction can hold it. Others wait until it is released at <code>COMMIT</code> / <code>ROLLBACK</code>.</td><td><code>SELECT * FROM orders WHERE id=1 FOR UPDATE;</code></td></tr></table></div>
+        <div class="code-block">
+          <div class="code-bar"><span class="dot dot-red"></span><span class="dot dot-grey"></span><span class="dot dot-green"></span><span class="filename">locks.sql</span></div>
+          <pre><code><span class="cmt">-- FOR UPDATE: lock the row before modifying it (prevents lost updates)</span>
+<span class="kw">BEGIN</span>;
+  <span class="kw">SELECT</span> balance <span class="kw">FROM</span> accounts <span class="kw">WHERE</span> id = <span class="num">1</span> <span class="kw">FOR</span> <span class="kw">UPDATE</span>;
+  <span class="kw">UPDATE</span> accounts <span class="kw">SET</span> balance = balance - <span class="num">500</span> <span class="kw">WHERE</span> id = <span class="num">1</span>;
+<span class="kw">COMMIT</span>;
+
+<span class="cmt">-- NOWAIT: fail immediately if the row is locked</span>
+<span class="kw">SELECT</span> * <span class="kw">FROM</span> accounts <span class="kw">WHERE</span> id = <span class="num">1</span> <span class="kw">FOR</span> <span class="kw">UPDATE</span> <span class="kw">NOWAIT</span>;
+<span class="cmt">-- ERROR: could not obtain lock on row in relation &quot;accounts&quot;</span>
+
+<span class="cmt">-- SKIP LOCKED: skip locked rows (perfect for job queues)</span>
+<span class="kw">SELECT</span> * <span class="kw">FROM</span> tasks
+<span class="kw">WHERE</span>  status = <span class="str">&#x27;pending&#x27;</span>
+<span class="kw">ORDER</span> <span class="kw">BY</span> id
+<span class="kw">LIMIT</span>  <span class="num">1</span>
+<span class="kw">FOR</span> <span class="kw">UPDATE</span> <span class="kw">SKIP</span> <span class="kw">LOCKED</span>;   <span class="cmt">-- pick the next unlocked task safely</span>
+
+<span class="cmt">-- View current locks</span>
+<span class="kw">SELECT</span> pid, relation::regclass, mode, granted
+<span class="kw">FROM</span>   pg_locks <span class="kw">WHERE</span> relation <span class="kw">IS</span> <span class="kw">NOT</span> <span class="kw">NULL</span>;</code></pre>
+        </div>
+        <div class="tip"><strong>Tip:</strong> <code>FOR UPDATE SKIP LOCKED</code> lets several workers pull jobs from the same queue table without waiting on each other.</div>
+      </div>
+    </div>
+
+    <div class="section-divider" id="deadlock"><span>10. Deadlock</span></div>
+    <div class="card">
+      <div class="card-content compact">
+        <p>A <strong>deadlock</strong> is a circular wait: two transactions each hold a lock the other needs. PostgreSQL detects it automatically and kills one transaction (the “victim”) with error <code>40P01</code>.</p>
+        <div class="flow"><span class="step c-src">Transaction A holds Row 1</span><span class="arrow">→</span><span class="step c-bad">wants Row 2 — waiting for B</span></div>
+        <div class="flow"><span class="step c-proc">Transaction B holds Row 2</span><span class="arrow">→</span><span class="step c-bad">wants Row 1 — waiting for A</span><span class="arrow">→</span><span class="step c-warn">ERROR: deadlock detected — one is rolled back</span></div>
+        <div class="code-block">
+          <div class="code-bar"><span class="dot dot-red"></span><span class="dot dot-grey"></span><span class="dot dot-green"></span><span class="filename">session_a.sql</span></div>
+          <pre><code><span class="cmt">-- Session A</span>
+<span class="kw">BEGIN</span>;
+<span class="kw">UPDATE</span> accounts <span class="kw">SET</span> balance = balance - <span class="num">100</span> <span class="kw">WHERE</span> id = <span class="num">1</span>;   <span class="cmt">-- holds row 1</span>
+<span class="kw">UPDATE</span> accounts <span class="kw">SET</span> balance = balance + <span class="num">100</span> <span class="kw">WHERE</span> id = <span class="num">2</span>;   <span class="cmt">-- WAITS for B</span></code></pre>
+        </div>
+        <div class="code-block">
+          <div class="code-bar"><span class="dot dot-red"></span><span class="dot dot-grey"></span><span class="dot dot-green"></span><span class="filename">session_b.sql</span></div>
+          <pre><code><span class="cmt">-- Session B</span>
+<span class="kw">BEGIN</span>;
+<span class="kw">UPDATE</span> accounts <span class="kw">SET</span> balance = balance - <span class="num">200</span> <span class="kw">WHERE</span> id = <span class="num">2</span>;   <span class="cmt">-- holds row 2</span>
+<span class="kw">UPDATE</span> accounts <span class="kw">SET</span> balance = balance + <span class="num">200</span> <span class="kw">WHERE</span> id = <span class="num">1</span>;   <span class="cmt">-- WAITS for A</span></code></pre>
+        </div>
+        <h4>Fix: always lock rows in a consistent order</h4>
+        <div class="code-block">
+          <div class="code-bar"><span class="dot dot-red"></span><span class="dot dot-grey"></span><span class="dot dot-green"></span><span class="filename">deadlock_fix.sql</span></div>
+          <pre><code><span class="kw">BEGIN</span>;
+  <span class="kw">SELECT</span> * <span class="kw">FROM</span> accounts
+  <span class="kw">WHERE</span>  id <span class="kw">IN</span> (<span class="num">1</span>, <span class="num">2</span>)
+  <span class="kw">ORDER</span> <span class="kw">BY</span> id            <span class="cmt">-- same order in ALL transactions</span>
+  <span class="kw">FOR</span> <span class="kw">UPDATE</span>;
+  <span class="kw">UPDATE</span> accounts <span class="kw">SET</span> balance = balance - <span class="num">100</span> <span class="kw">WHERE</span> id = <span class="num">1</span>;
+  <span class="kw">UPDATE</span> accounts <span class="kw">SET</span> balance = balance + <span class="num">100</span> <span class="kw">WHERE</span> id = <span class="num">2</span>;
+<span class="kw">COMMIT</span>;</code></pre>
+        </div>
+        <div class="warning"><strong>Your application must handle deadlocks.</strong> PostgreSQL rolls back the victim and raises error code <code>40P01</code>. Catch it and <strong>retry the whole transaction</strong> — never assume it won’t happen.</div>
+        <div class="note"><strong>Q:</strong> What is a deadlock and how do you prevent it?</div>
+        <div class="remember"><strong>A:</strong> Two transactions wait for each other’s locks in a cycle. PostgreSQL detects it and aborts one with <code>40P01</code>. Prevent it by locking rows in a consistent order, keeping transactions short, and retrying the aborted transaction in the application.</div>
+      </div>
+    </div>
+
+    <div class="section-divider" id="compare"><span>11. Transaction vs Function vs Trigger vs Procedure</span></div>
+    <div class="card">
+      <div class="card-content compact">
+        <div class="table-scroll"><table><tr><th>Feature</th><th>Transaction</th><th>Function</th><th>Trigger</th><th>Procedure</th></tr><tr><td>Purpose</td><td>Manage operations as one unit</td><td>Reusable logic</td><td>Automatic event handling</td><td>Execute business operations</td></tr><tr><td>Execution</td><td>Explicit</td><td>Explicit</td><td>Automatic</td><td>Explicit</td></tr><tr><td>Main command</td><td><code>BEGIN</code></td><td><code>SELECT</code></td><td><code>CREATE TRIGGER</code></td><td><code>CALL</code></td></tr><tr><td>Rollback support</td><td>Yes</td><td>No independent transaction control</td><td>No independent transaction control</td><td>Yes, in supported contexts</td></tr></table></div>
+      </div>
+    </div>
+
+    <div class="section-divider" id="order"><span>12. Real Industry Example — Order Processing</span></div>
+    <div class="card">
+      <div class="card-content compact">
+        <p>A customer places an order. Three operations must happen: insert a new order, reduce product stock, and record payment.</p>
+        <div class="code-block">
+          <div class="code-bar"><span class="dot dot-red"></span><span class="dot dot-grey"></span><span class="dot dot-green"></span><span class="filename">order.sql</span></div>
+          <pre><code><span class="kw">BEGIN</span>;
+
+<span class="cmt">-- Insert order</span>
+<span class="kw">INSERT</span> <span class="kw">INTO</span> <span class="fn">orders</span> (
+    customer_id,
+    order_date,
+    status
+)
+<span class="kw">VALUES</span> (<span class="num">1</span>, <span class="kw">CURRENT_DATE</span>, <span class="str">&#x27;PLACED&#x27;</span>);
+
+<span class="cmt">-- Reduce product stock</span>
+<span class="kw">UPDATE</span> products
+<span class="kw">SET</span> stock = stock - <span class="num">1</span>
+<span class="kw">WHERE</span> product_id = <span class="num">101</span>
+<span class="kw">AND</span> stock &gt; <span class="num">0</span>;
+
+<span class="cmt">-- Record payment</span>
+<span class="kw">INSERT</span> <span class="kw">INTO</span> <span class="fn">payments</span> (
+    order_id,
+    amount,
+    status
+)
+<span class="kw">VALUES</span> (<span class="num">1</span>, <span class="num">5000</span>, <span class="str">&#x27;SUCCESS&#x27;</span>);
+
+<span class="kw">COMMIT</span>;</code></pre>
+        </div>
+        <div class="warning">This is a simplified illustration. In production, also verify that the stock update affected exactly one row, handle payment failures, and obtain the actual generated order ID rather than hardcoding it.</div>
+        <p>If any operation fails and the transaction is rolled back, all uncommitted database changes are reverted.</p>
+      </div>
+    </div>
+
+    <div class="section-divider" id="points"><span>13. Important Points to Remember</span></div>
+    <div class="card">
+      <div class="card-content compact">
+        <ol style="margin:6px 0 14px 22px;color:#334155;font-size:15px;line-height:1.8"><li><code>BEGIN</code> starts a transaction.</li><li><code>COMMIT</code> saves changes permanently.</li><li><code>ROLLBACK</code> cancels uncommitted changes.</li><li><code>SAVEPOINT</code> creates a checkpoint.</li><li>PostgreSQL uses <code>READ COMMITTED</code> by default.</li><li>Transactions follow ACID properties.</li><li>Transactions are useful when multiple database operations must succeed together.</li></ol>
+      </div>
+    </div>
+
+    <div class="section-divider" id="best"><span>14. Best Practices</span></div>
+    <div class="card">
+      <div class="card-content compact">
+        <span class="sec-tag do">✓ Do</span>
+        <ul class="marks do"><li><strong>Keep transactions short</strong> — lock time = blocked time for other users. Do the minimum inside <code>BEGIN … COMMIT</code>.</li><li><strong>Always handle errors and <code>ROLLBACK</code></strong> — catch exceptions in app code. Leaving a transaction open is dangerous.</li><li><strong>Use <code>SAVEPOINT</code>s for partial recovery</strong> — in batch jobs, one savepoint per item so one failure doesn’t cancel the whole batch.</li><li><strong>Lock in a consistent order</strong> — e.g. by primary key ascending — to prevent deadlocks.</li><li><strong>Retry on <code>40P01</code> and <code>40001</code></strong> — deadlock victims and serialization failures must be retried.</li><li><strong>Choose the right isolation level</strong> — <code>READ COMMITTED</code> is fine for most work; use <code>SERIALIZABLE</code> only when needed.</li></ul>
+        <span class="sec-tag dont">✕ Avoid</span>
+        <ul class="marks dont"><li><strong>Heavy work inside a transaction</strong> — external APIs, emails or long reports hold locks the whole time.</li><li><strong>Leaving transactions open</strong> — “idle in transaction” sessions hold locks and block VACUUM cleanup. Consider <code>idle_in_transaction_session_timeout</code>.</li><li><strong>Ignoring transaction errors</strong> — after an error the transaction is aborted; every command fails until you <code>ROLLBACK</code>.</li><li><strong>Trying to nest transactions</strong> — PostgreSQL has no true nesting; a second <code>BEGIN</code> only warns. Use <code>SAVEPOINT</code>s.</li><li><strong>Using <code>SERIALIZABLE</code> everywhere</strong> — more conflicts and retries. Profile first, escalate only when needed.</li></ul>
+      </div>
+    </div>
+
+    <div class="section-divider" id="practice"><span>15. Practice Questions — with Answers</span></div>
+    <div class="card">
+      <div class="card-content compact">
+        <p>Try these in your PostgreSQL practice database. Each question has a worked answer.</p>
+        <h3 style="font-size:16px;margin:20px 0 8px;padding-left:10px;border-left:4px solid var(--accent);color:var(--heading)">1. Update two employees’ salaries and save both changes using a transaction.</h3>
+        <div class="ans"><span class="alabel">Answer</span>
+        <p>Use <code>BEGIN</code>, <code>UPDATE</code> twice and <code>COMMIT</code>.</p>
+        <div class="code-block">
+          <div class="code-bar"><span class="dot dot-red"></span><span class="dot dot-grey"></span><span class="dot dot-green"></span><span class="filename">q1.sql</span></div>
+          <pre><code><span class="kw">BEGIN</span>;
+
+<span class="kw">UPDATE</span> employees <span class="kw">SET</span> salary = <span class="num">80000</span> <span class="kw">WHERE</span> employee_id = <span class="num">1</span>;
+<span class="kw">UPDATE</span> employees <span class="kw">SET</span> salary = <span class="num">90000</span> <span class="kw">WHERE</span> employee_id = <span class="num">2</span>;
+
+<span class="kw">COMMIT</span>;</code></pre>
+        </div>
+        <p>Both updates become permanent together; if anything fails before <code>COMMIT</code>, neither is saved.</p>
+        </div>
+        <h3 style="font-size:16px;margin:20px 0 8px;padding-left:10px;border-left:4px solid var(--accent);color:var(--heading)">2. Update an employee’s salary and then undo the change.</h3>
+        <div class="ans"><span class="alabel">Answer</span>
+        <div class="code-block">
+          <div class="code-bar"><span class="dot dot-red"></span><span class="dot dot-grey"></span><span class="dot dot-green"></span><span class="filename">q2.sql</span></div>
+          <pre><code><span class="kw">BEGIN</span>;
+
+<span class="kw">UPDATE</span> employees <span class="kw">SET</span> salary = <span class="num">100000</span> <span class="kw">WHERE</span> employee_id = <span class="num">1</span>;
+
+<span class="cmt">-- Optional: check the change inside the transaction</span>
+<span class="kw">SELECT</span> salary <span class="kw">FROM</span> employees <span class="kw">WHERE</span> employee_id = <span class="num">1</span>;   <span class="cmt">-- 100000</span>
+
+<span class="kw">ROLLBACK</span>;
+
+<span class="kw">SELECT</span> salary <span class="kw">FROM</span> employees <span class="kw">WHERE</span> employee_id = <span class="num">1</span>;   <span class="cmt">-- original salary</span></code></pre>
+        </div>
+        <p><code>ROLLBACK</code> discards every uncommitted change made since <code>BEGIN</code>.</p>
+        </div>
+        <h3 style="font-size:16px;margin:20px 0 8px;padding-left:10px;border-left:4px solid var(--accent);color:var(--heading)">3. Update one employee, create a savepoint, update another employee, then rollback only the second update.</h3>
+        <div class="ans"><span class="alabel">Answer</span>
+        <div class="code-block">
+          <div class="code-bar"><span class="dot dot-red"></span><span class="dot dot-grey"></span><span class="dot dot-green"></span><span class="filename">q3.sql</span></div>
+          <pre><code><span class="kw">BEGIN</span>;
+
+<span class="kw">UPDATE</span> employees <span class="kw">SET</span> salary = <span class="num">80000</span> <span class="kw">WHERE</span> employee_id = <span class="num">1</span>;
+
+<span class="kw">SAVEPOINT</span> sp1;
+
+<span class="kw">UPDATE</span> employees <span class="kw">SET</span> salary = <span class="num">90000</span> <span class="kw">WHERE</span> employee_id = <span class="num">2</span>;
+
+<span class="kw">ROLLBACK</span> <span class="kw">TO</span> <span class="kw">SAVEPOINT</span> sp1;   <span class="cmt">-- undoes only employee 2</span>
+
+<span class="kw">COMMIT</span>;                      <span class="cmt">-- saves employee 1</span></code></pre>
+        </div>
+        <p>Employee 1 keeps 80,000; employee 2 returns to the original salary.</p>
+        </div>
+        <h3 style="font-size:16px;margin:20px 0 8px;padding-left:10px;border-left:4px solid var(--accent);color:var(--heading)">4. Explain what happens if an SQL statement fails inside a transaction.</h3>
+        <div class="ans"><span class="alabel">Answer</span>
+        <p>In PostgreSQL, an error inside a transaction block puts the transaction into an <strong>aborted state</strong>. Every later command fails with “current transaction is aborted, commands ignored until end of transaction block”, until you end it.</p>
+        <div class="code-block">
+          <div class="code-bar"><span class="dot dot-red"></span><span class="dot dot-grey"></span><span class="dot dot-green"></span><span class="filename">q4.sql</span></div>
+          <pre><code><span class="kw">BEGIN</span>;
+
+<span class="kw">UPDATE</span> employees <span class="kw">SET</span> salary = <span class="num">80000</span> <span class="kw">WHERE</span> employee_id = <span class="num">1</span>;
+
+<span class="kw">UPDATE</span> employees <span class="kw">SET</span> salary = <span class="str">&#x27;abc&#x27;</span> <span class="kw">WHERE</span> employee_id = <span class="num">2</span>;   <span class="cmt">-- ERROR</span>
+
+<span class="kw">SELECT</span> * <span class="kw">FROM</span> employees;   <span class="cmt">-- rejected: transaction is aborted</span>
+
+<span class="kw">ROLLBACK</span>;                  <span class="cmt">-- ends it; employee 1&#x27;s update is undone too</span></code></pre>
+        </div>
+        <ul><li>Nothing from the failed transaction is saved — <code>ROLLBACK</code> undoes the earlier successful statements as well.</li><li><code>COMMIT</code> on an aborted transaction simply performs a rollback.</li><li>If you created a savepoint earlier, <code>ROLLBACK TO SAVEPOINT</code> lets you recover and continue the same transaction.</li></ul>
+        </div>
+        <h3 style="font-size:16px;margin:20px 0 8px;padding-left:10px;border-left:4px solid var(--accent);color:var(--heading)">5. Explain all four ACID properties using a banking example.</h3>
+        <div class="ans"><span class="alabel">Answer</span>
+        <p>Rahul transfers ₹5,000 to Amit.</p>
+        <div class="table-scroll"><table><tr><th>Property</th><th>In the bank transfer</th></tr><tr><td><strong>Atomicity</strong></td><td>The debit from Rahul and the credit to Amit happen together or not at all.</td></tr><tr><td><strong>Consistency</strong></td><td>The database stays valid: constraints such as “balance cannot go negative” still hold, and the total money across both accounts is unchanged.</td></tr><tr><td><strong>Isolation</strong></td><td>If another transfer touches the same accounts at the same time, each transaction sees a consistent view and they don’t corrupt each other’s balances.</td></tr><tr><td><strong>Durability</strong></td><td>Once the transfer is committed, it survives a crash or restart — the new balances are still there.</td></tr></table></div>
+        </div>
+        <div class="remember"><strong>Recommendation:</strong> understand <code>BEGIN</code>, <code>COMMIT</code>, <code>ROLLBACK</code>, <code>SAVEPOINT</code>, and ACID thoroughly. These are particularly important for backend developers working with PostgreSQL, payment systems, and microservices.</div>
+      </div>
+    </div>
+
   </div>
-</div>
-
-<!-- 12 -->
-<div class="card" id="s12">
-  <div class="card-title">🏦 Real Example — E-Commerce Order Transaction</div>
-  <div class="card-body">
-    <p>Placing an order takes six statements: lock the product, reduce stock, create the order, add the order item, record the payment and mark the order paid. All must succeed together — or everything rolls back, the customer's money is safe and the stock is restored.</p>
-
-    <div class="flow">
-      <div class="flow-row"><span class="flow-label">What must happen atomically</span>
-        <div class="step c-src">Lock product</div><span class="arrow">→</span>
-        <div class="step c-src">Reduce stock</div><span class="arrow">→</span>
-        <div class="step c-proc">Create order</div><span class="arrow">→</span>
-        <div class="step c-proc">Add order item</div><span class="arrow">→</span>
-        <div class="step c-warn">Record payment</div><span class="arrow">→</span>
-        <div class="step c-dst">Mark paid</div></div>
-    </div>
-    <div class="note">📌 If the payment step fails → everything before it rolls back (or roll back to a savepoint and retry). Stock is restored, no orphan order.</div>
-
-    <h3>Schema</h3>
-    <div class="code-block" data-file="ecommerce_schema.sql" data-lang="SQL">
-<pre><code>CREATE TABLE products (
-  id    SERIAL PRIMARY KEY, name TEXT,
-  price NUMERIC(10,2), stock INT CHECK (stock >= 0)  -- can't go negative!
-);
-CREATE TABLE orders (
-  id SERIAL PRIMARY KEY, user_id INT,
-  total NUMERIC(10,2), status TEXT DEFAULT 'pending', created_at TIMESTAMPTZ DEFAULT NOW()
-);
-CREATE TABLE order_items (
-  id SERIAL PRIMARY KEY, order_id INT REFERENCES orders(id),
-  product_id INT REFERENCES products(id), qty INT, unit_price NUMERIC(10,2)
-);
-CREATE TABLE payments (
-  id SERIAL PRIMARY KEY, order_id INT REFERENCES orders(id),
-  amount NUMERIC(10,2), method TEXT, status TEXT DEFAULT 'success'
-);</code></pre>
-    </div>
-
-    <h3>The transaction — user 1 buys 2 × product 5</h3>
-    <div class="code-block" data-file="ecommerce_order.sql" data-lang="SQL" data-hl="4,7,11,22,33">
-<pre><code>BEGIN;
-
-  -- Step 1: Lock the product row to prevent concurrent oversell
-  SELECT id, price, stock FROM products WHERE id = 5 FOR UPDATE;
-
-  -- Step 2: Reduce stock (the CHECK constraint stops overselling)
-  UPDATE products SET stock = stock - 2 WHERE id = 5;
-  -- If stock was 1: CHECK (stock >= 0) fails → ERROR → the transaction is
-  -- aborted; issue ROLLBACK (nothing is saved)
-
-  SAVEPOINT stock_reduced;  -- checkpoint after stock OK
-
-  -- Step 3: Create the order
-  INSERT INTO orders (user_id, total, status)
-  VALUES (1, (SELECT price * 2 FROM products WHERE id = 5), 'pending')
-  RETURNING id;  -- returns the new order id (101 in this example)
-
-  -- Step 4: Add the order item (101 = id returned above)
-  INSERT INTO order_items (order_id, product_id, qty, unit_price)
-  VALUES (101, 5, 2, (SELECT price FROM products WHERE id = 5));
-
-  SAVEPOINT order_created;  -- checkpoint after order
-
-  -- Step 5: Create the payment record
-  INSERT INTO payments (order_id, amount, method)
-  VALUES (101, 1000, 'Card');
-  -- if the payment gateway fails → ROLLBACK TO SAVEPOINT order_created
-  -- then retry with UPI, or ROLLBACK fully
-
-  -- Step 6: Mark the order paid
-  UPDATE orders SET status = 'paid' WHERE id = 101;
-
-COMMIT;  -- all steps saved atomically!</code></pre>
-    </div>
-
-    <h3>Same logic as a reusable PL/pgSQL function</h3>
-    <div class="code-block" data-file="place_order.sql" data-lang="SQL">
-<pre><code>CREATE OR REPLACE FUNCTION place_order(
-  p_user_id INT, p_product_id INT, p_qty INT, p_method TEXT
-) RETURNS INT LANGUAGE plpgsql AS $$
-DECLARE
-  v_price NUMERIC; v_order_id INT; v_total NUMERIC;
-BEGIN
-  SELECT price INTO v_price FROM products WHERE id = p_product_id FOR UPDATE;
-  IF NOT FOUND THEN RAISE EXCEPTION 'Product % not found', p_product_id; END IF;
-
-  v_total := v_price * p_qty;
-  UPDATE products SET stock = stock - p_qty WHERE id = p_product_id;
-  INSERT INTO orders (user_id, total) VALUES (p_user_id, v_total) RETURNING id INTO v_order_id;
-  INSERT INTO order_items (order_id, product_id, qty, unit_price) VALUES (v_order_id, p_product_id, p_qty, v_price);
-  INSERT INTO payments (order_id, amount, method) VALUES (v_order_id, v_total, p_method);
-  UPDATE orders SET status = 'paid' WHERE id = v_order_id;
-  RETURN v_order_id;
-END;
-$$;
-
--- A function call is a single statement, so it is already atomic:
-SELECT place_order(1, 5, 2, 'UPI');
--- Any error inside aborts the whole statement — nothing is half-saved.</code></pre>
-    </div>
-    <div class="tip">💡 No <code>EXCEPTION WHEN OTHERS THEN RAISE</code> is needed: an unhandled error already aborts the statement, and an unnecessary handler adds subtransaction overhead. Wrap the call in <code>BEGIN … COMMIT</code> only when you combine it with other statements.</div>
-
-    <div class="remember">🧠 <strong>ACID demonstrated in this example</strong><br>
-      <strong>Atomicity</strong> — all six steps commit together or none do.<br>
-      <strong>Consistency</strong> — <code>CHECK (stock &gt;= 0)</code> prevents overselling.<br>
-      <strong>Isolation</strong> — <code>FOR UPDATE</code> locks the product row so two simultaneous orders can't both reduce the same stock.<br>
-      <strong>Durability</strong> — after <code>COMMIT</code>, the order survives a server crash.</div>
-  </div>
-</div>
-
-</div>
-
-<script>
-  function esc(t) { return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
-  var KW = 'BEGIN|COMMIT|ROLLBACK|TRANSACTION|ISOLATION|LEVEL|READ|COMMITTED|UNCOMMITTED|REPEATABLE|SERIALIZABLE|SAVEPOINT|RELEASE|TO|SHOW|SET|FOR|UPDATE|SHARE|NOWAIT|SKIP|LOCKED|CREATE|TABLE|PRIMARY|KEY|CHECK|DEFAULT|REFERENCES|INSERT|INTO|VALUES|SELECT|FROM|WHERE|ORDER|BY|LIMIT|RETURNING|IN|IS|NOT|NULL|FUNCTION|REPLACE|OR|RETURNS|LANGUAGE|AS|DECLARE|IF|THEN|END|FOUND|RAISE|EXCEPTION|SET';
-  var TY = 'SERIAL|TEXT|INT|NUMERIC|TIMESTAMPTZ';
-  var TOK = new RegExp('(--[^\\n]*)|(\'(?:[^\'\\n]|\'\')*\')|(\\$\\$)|\\b(' + TY + ')\\b|\\b(' + KW + ')\\b|\\b(\\d+(?:\\.\\d+)?)\\b|\\b([A-Za-z_]\\w*)(?=\\()', 'gi');
-  function hlSQL(text) {
-    var out = '', last = 0, m;
-    TOK.lastIndex = 0;
-    while ((m = TOK.exec(text))) {
-      out += esc(text.slice(last, m.index));
-      var cls = m[1] ? 'cmt' : m[2] ? 'str' : m[3] ? 'kw' : m[4] ? 'typ' : m[5] ? 'kw' : m[6] ? 'num' : 'fn';
-      out += '<span class="' + cls + '">' + esc(m[0]) + '</span>';
-      last = m.index + m[0].length;
-    }
-    return out + esc(text.slice(last));
-  }
-
-  document.querySelectorAll('.code-block').forEach(function (block) {
-    var code = block.querySelector('code');
-    var raw = code.textContent;
-    var lang = block.dataset.lang || 'SQL';
-    var hl = (block.dataset.hl || '').split(',').map(Number);
-    code.innerHTML = hlSQL(raw).split('\n').map(function (line, i) {
-      return '<span class="l' + (hl.indexOf(i + 1) > -1 ? ' hl' : '') + '">' + (line || ' ') + '</span>';
-    }).join('');
-
-    var bar = document.createElement('div');
-    bar.className = 'code-bar';
-    bar.innerHTML = '<span class="dot dot-red"></span><span class="dot dot-yellow"></span><span class="dot dot-green"></span>' +
-      '<span class="filename">' + block.dataset.file + '</span><span class="lang">' + lang + '</span>' +
-      '<button class="copy" type="button">Copy</button>';
-    block.insertBefore(bar, block.firstChild);
-
-    var btn = bar.querySelector('.copy');
-    btn.addEventListener('click', function () {
-      navigator.clipboard.writeText(raw).then(function () {
-        btn.textContent = 'Copied ✓'; btn.classList.add('done');
-        setTimeout(function () { btn.textContent = 'Copy'; btn.classList.remove('done'); }, 1500);
-      });
-    });
-  });
-
-  document.querySelectorAll('a[href^="#"]').forEach(function (a) {
-    a.addEventListener('click', function (e) {
-      e.preventDefault();
-      var t = document.querySelector(a.getAttribute('href'));
-      if (t) t.scrollIntoView({ behavior: 'smooth' });
-    });
-  });
-</script>
-<script src="../global-theme.js"></script>
 </body>
 </html>

@@ -1,821 +1,875 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>PostgreSQL Views — Complete Guide</title>
 <style>
-*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
-body{background:#f4f7fc;font-family:'Segoe UI',system-ui,sans-serif;color:#222}
-.container{width:90%;max-width:1400px;margin:40px auto;padding-bottom:60px}
-p{font-size:17px;line-height:1.8}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { background: #f6f7fb; font-family: -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; color: #1a1a1a; }
+.container { width: 92%; max-width: 1200px; margin: 60px auto; }
+@media (max-width: 768px) { .container { width: 100%; max-width: 100%; margin: 20px 0 40px; } }
 
-.header{background:linear-gradient(135deg,#2563eb,#7c3aed);border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.15);padding:40px 48px 34px;margin-bottom:32px;color:#fff}
-.header-eye{font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;opacity:.7;margin-bottom:8px}
-.header h1{font-size:36px;font-weight:700;margin-bottom:10px;line-height:1.2}
-.header .tag{font-size:16px;opacity:.85;line-height:1.7;margin-bottom:26px}
-.toc{display:flex;flex-wrap:wrap;gap:8px}
-.toc a{text-decoration:none;font-size:13px;font-weight:600;padding:5px 14px;border-radius:20px;transition:opacity .2s}
-.toc a:hover{opacity:.7}
-.tc-red{background:rgba(239,68,68,.25);color:#fecaca;border:1px solid rgba(239,68,68,.4)}
-.tc-org{background:rgba(249,115,22,.2);color:#fed7aa;border:1px solid rgba(249,115,22,.35)}
+.theme-blue { --accent-dark:#1e3a8a; --accent:#2563eb; --accent-light:#3b82f6; --content-bg:#eff6ff; --heading:#1e3a8a; --shadow-rgb:37,99,235; }
+.cat-1 { --accent-dark:#1e3a8a; --accent:#2563eb; --accent-light:#3b82f6; --content-bg:#eff6ff; --heading:#1e3a8a; --shadow-rgb:37,99,235; }
+.cat-2 { --accent-dark:#065f46; --accent:#059669; --accent-light:#10b981; --content-bg:#ecfdf5; --heading:#065f46; --shadow-rgb:5,150,105; }
+.cat-3 { --accent-dark:#5b21b6; --accent:#7c3aed; --accent-light:#8b5cf6; --content-bg:#f5f3ff; --heading:#5b21b6; --shadow-rgb:124,58,237; }
+.cat-4 { --accent-dark:#9a3412; --accent:#ea580c; --accent-light:#fb923c; --content-bg:#fff7ed; --heading:#9a3412; --shadow-rgb:234,88,12; }
 
-.card{background:#fff;border-radius:16px;box-shadow:0 8px 25px rgba(0,0,0,.08);margin-bottom:28px;overflow:hidden}
-.card-title{background:#1e293b;color:#fff;font-size:24px;font-weight:700;padding:20px 30px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.card-body{padding:30px}
-.card-body p{color:#334155;font-size:17px;line-height:1.8;margin-bottom:14px}
-.card-body h3{color:#1e40af;font-size:19px;font-weight:700;margin:24px 0 10px}
-.card-body h4{color:#7c3aed;font-size:16px;font-weight:700;margin:16px 0 8px}
-.card-body li{color:#475569;font-size:15px;line-height:1.9;margin-left:20px;margin-bottom:4px}
+.header { background: linear-gradient(120deg, var(--accent-dark), var(--accent-light)); border-radius:16px; padding:40px 36px; margin-bottom:50px; box-shadow: 0 12px 30px rgba(var(--shadow-rgb),0.3); }
+.header h1 { color:#fff; font-size:34px; margin-bottom:8px; font-weight:800; letter-spacing:-0.5px; }
+.header p { color:#fdf6ec; font-size:17px; margin-bottom:24px; }
+.toc { display:flex; flex-wrap:wrap; gap:8px; }
+.toc a { text-decoration:none; padding:7px 16px; border-radius:20px; font-size:14px; font-weight:600; transition:all .2s ease; cursor:pointer; background:rgba(255,255,255,0.18); color:#fff; border:1px solid rgba(255,255,255,0.35); }
+.toc a:hover { background:#fff; color:var(--accent); }
 
-.short-answer,.diagram,.interview,.remember,.tip,.warning,.note{border-radius:10px;padding:18px 22px;margin:18px 0;font-size:15px;line-height:1.75;border-left:4px solid}
-.short-answer{background:#dcfce7;border-color:#16a34a;color:#15803d}
-.diagram{background:#eff6ff;border:2px dashed #3b82f6;color:#1d4ed8;border-radius:10px}
-.interview{background:#fff7ed;border-color:#f97316;color:#c2410c}
-.remember{background:#f0fdfa;border-color:#14b8a6;color:#0f766e}
-.tip{background:#fdf2f8;border-color:#ec4899;color:#9d174d}
-.warning{background:#fff1f2;border-color:#f43f5e;color:#be123c}
-.note{background:#eef2ff;border-color:#6366f1;color:#3730a3}
-.box-label{font-weight:700;font-size:11px;letter-spacing:.07em;text-transform:uppercase;margin-bottom:6px;display:block;opacity:.8}
+.section-divider { margin:48px 0 24px; position:relative; }
+.section-divider::before { content:''; position:absolute; top:50%; left:0; right:0; height:2px; background:linear-gradient(90deg,#6366f1,#ec4899,#f59e0b); opacity:.25; }
+.section-divider span { background:#f6f7fb; padding:0 16px 0 0; position:relative; font-size:22px; font-weight:800; color:#1a1a1a; }
 
-.badge{display:inline-block;background:#2563eb;color:#fff;font-size:12px;font-weight:700;padding:4px 12px;border-radius:20px;letter-spacing:.04em;white-space:nowrap}
-.badge-green{background:#16a34a}.badge-orange{background:#ea580c}.badge-purple{background:#7c3aed}
-.badge-red{background:#dc2626}.badge-teal{background:#0f766e}.badge-yellow{background:#ca8a04}
-.badge-pink{background:#db2777}.badge-indigo{background:#4f46e5}
+code, .token { font-family: "SF Mono", "Fira Code", "Cascadia Code", Consolas, monospace; font-size: 0.88em; background: rgba(0,0,0,0.06); padding: 2px 7px; border-radius: 5px; color: #4338ca; }
+pre { background: #0d1117; border: 1px solid #2d3a4f; border-radius: 10px; padding: 16px 18px; overflow-x: auto; font-size: 0.85rem; line-height: 1.5; margin: 14px 0; color: #e6edf3; }
+pre code { background: none; padding: 0; color: inherit; font-size: 1em; }
 
-.tbl-wrap{overflow-x:auto;margin:18px 0}
-table{width:100%;border-collapse:collapse;font-size:14px}
-thead th{background:#2563eb;color:#fff;padding:11px 14px;text-align:left;font-weight:600;font-size:13px}
-thead th:first-child{border-radius:8px 0 0 0}thead th:last-child{border-radius:0 8px 0 0}
-tbody tr:nth-child(even){background:#f8fafc}
-tbody td{padding:10px 14px;border-bottom:1px solid #e2e8f0;color:#334155;vertical-align:top;font-size:13px}
-tbody tr:last-child td{border-bottom:none}
-code{font-family:'Cascadia Code','Fira Code',Consolas,monospace;font-size:12px;background:#f1f5f9;padding:1px 5px;border-radius:4px;color:#334155}
+.code-block { background:#1a1a1a; border-radius:10px; overflow:hidden; margin:14px 0; box-shadow:0 6px 16px rgba(0,0,0,0.18); }
+.code-bar { background:#111; padding:8px 14px; display:flex; align-items:center; gap:6px; border-bottom:1px solid #333; }
+.code-bar .dot { width:10px; height:10px; border-radius:50%; }
+.code-bar .dot-red { background:#ff5f57; } .code-bar .dot-grey { background:#febc2e; } .code-bar .dot-green { background:#28c840; }
+.code-bar .filename { color:#999; font-size:12px; margin-left:8px; }
+.code-block pre { padding:18px; overflow-x:auto; margin:0; border:none; border-radius:0; background:transparent; }
+.code-block code { color:#d4d4d4; font-size:14px; font-family:'Fira Code','Consolas',monospace; background:none; padding:0; }
+.kw { color:#c792ea; font-weight:600; } .str { color:#c3e88d; } .fn { color:#82aaff; } .cmt { color:#7a7a7a; font-style:italic; } .num { color:#f78c6c; }
 
-.code-wrap{background:#0f172a;border-radius:10px;overflow:hidden;margin:16px 0}
-.code-bar{background:#1e293b;display:flex;align-items:center;justify-content:space-between;padding:9px 16px}
-.code-dots{display:flex;gap:6px}
-.code-dots span{width:11px;height:11px;border-radius:50%;display:block}
-.dot-r{background:#ef4444}.dot-y{background:#eab308}.dot-g{background:#22c55e}
-.code-bar-right{display:flex;align-items:center;gap:8px}
-.code-filename{font-size:12px;color:#94a3b8;font-family:monospace}
-.pg-badge{background:#336791;color:#fff;font-size:10px;font-weight:700;padding:2px 8px;border-radius:10px}
-pre{padding:20px 22px;overflow-x:auto;font-size:12.5px;line-height:1.85;font-family:'Cascadia Code','Fira Code',Consolas,monospace;color:#e2e8f0}
-.kw{color:#c084fc;font-weight:600}.str{color:#86efac}.typ{color:#67e8f9}
-.fn{color:#fbbf24}.num{color:#fb923c}.cm{color:#64748b;font-style:italic}
-.good{color:#4ade80;font-weight:600}.bad{color:#f87171}
+.output-block { background:#0f172a; border-radius:10px; overflow:hidden; margin:14px 0; box-shadow:0 6px 16px rgba(0,0,0,0.18); }
+.output-bar { background:#0b1220; padding:6px 14px; font-size:11px; font-weight:800; letter-spacing:.5px; text-transform:uppercase; color:#64748b; border-bottom:1px solid #1e293b; }
+.output-block pre { padding:16px 18px; color:#a5f3fc; font-family:'Fira Code','Consolas',monospace; font-size:14px; overflow-x:auto; white-space:pre; margin:0; border:none; border-radius:0; background:transparent; }
 
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:16px 0}
-.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:16px 0}
-@media(max-width:700px){.grid2,.grid3{grid-template-columns:1fr}}
+.flow { display:flex; flex-direction:column; align-items:center; gap:0; margin:16px 0; font-size:0.95rem; background:#1a2332; border-radius:14px; padding:24px 20px; }
+.flow-step { background:#243044; border:1px solid #34435c; border-radius:10px; padding:11px 20px; text-align:center; min-width:200px; max-width:460px; color:#e7ecf3; font-weight:600; box-shadow:0 2px 8px rgba(0,0,0,0.25); }
+.flow-arrow { color:#60a5fa; font-size:1.3rem; line-height:1.4; user-select:none; }
 
-.cp-box{border-radius:12px;overflow:hidden;border:1.5px solid;margin-bottom:8px}
-.cp-ok{border-color:#16a34a}.cp-bad{border-color:#f43f5e}.cp-warn{border-color:#f97316}
-.cp-blue{border-color:#3b82f6}.cp-purple{border-color:#7c3aed}.cp-teal{border-color:#0f766e}
-.cp-head{padding:10px 16px;font-size:13px;font-weight:700;display:flex;align-items:center;gap:8px}
-.cp-ok   .cp-head{background:#dcfce7;color:#15803d}
-.cp-bad  .cp-head{background:#fff1f2;color:#be123c}
-.cp-warn .cp-head{background:#fff7ed;color:#c2410c}
-.cp-blue .cp-head{background:#eff6ff;color:#1e40af}
-.cp-purple .cp-head{background:#f5f3ff;color:#5b21b6}
-.cp-teal .cp-head{background:#f0fdfa;color:#0f766e}
-.cp-body{padding:14px 16px;font-size:13px;line-height:1.7;background:#fff;color:#334155}
-.cp-body li{font-size:13px;color:#475569;margin-bottom:3px;line-height:1.7}
+.info-box { border-radius:10px; padding:14px 18px; margin:12px 0; font-size:16px; line-height:1.8; font-weight:600; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.5); }
+.box-benefit { background:linear-gradient(135deg,#d1fae5,#a7f3d0); color:#065f46; }
+.box-tip     { background:linear-gradient(135deg,#e0e7ff,#c7d2fe); color:#3730a3; }
+.box-warning { background:linear-gradient(135deg,#fef3c7,#fde68a); color:#92400e; }
+.box-danger  { background:linear-gradient(135deg,#ffe4e6,#fecdd3); color:#9f1239; }
 
-.pri-row{display:flex;align-items:flex-start;gap:14px;padding:13px 0;border-bottom:1px solid #f1f5f9}
-.pri-row:last-child{border-bottom:none}
-.pri-content strong{font-size:14px;color:#1e293b;display:block;margin-bottom:2px}
-.pri-content p{font-size:13px;color:#64748b;margin:0;line-height:1.6}
+.compare { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin:16px 0; }
+@media (max-width:700px){ .compare { grid-template-columns:1fr; } }
+.compare-box { background:#fff; border-radius:14px; padding:18px 20px; border:1px solid rgba(0,0,0,0.06); box-shadow:0 4px 14px rgba(0,0,0,0.05); min-width:0; }
+.compare-box.bad { border-left:5px solid #e11d48; }
+.compare-box.good { border-left:5px solid #059669; }
+.compare-box h4 { font-size:15px; margin-bottom:10px; font-weight:800; }
+.compare-box.bad h4 { color:#be123c; }
+.compare-box.good h4 { color:#047857; }
+.compare-box p { margin:8px 0 0; font-size:0.9rem; line-height:1.7; }
+.compare-box ul { margin:8px 0 0 18px; }
+.compare-box li { font-size:14px; line-height:1.75; color:#333; font-weight:500; margin-bottom:4px; }
+.compare-box .code-block { margin:10px 0 0; }
 
-.star{color:#f59e0b;font-size:13px;letter-spacing:-1px}
-.topic-num{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:#2563eb;color:#fff;font-size:12px;font-weight:700;flex-shrink:0}
+.categories-wrap { background: linear-gradient(120deg, #eff6ff 0%, #ecfdf5 35%, #f5f3ff 70%, #fff7ed 100%); border:1px solid rgba(37,99,235,0.16); border-radius:18px; padding:24px; margin-bottom:30px; box-shadow: 0 10px 26px rgba(37,99,235,0.1); }
+.card-sub { border-radius:14px; margin-bottom:16px; overflow:hidden; background:#fff; border:1px solid rgba(var(--shadow-rgb),0.18); box-shadow:0 4px 14px rgba(var(--shadow-rgb),0.1); }
+.card-sub:last-child { margin-bottom:0; }
+.card-sub.no-border { border: none; }
+.card-sub.accent-left { border-left: 5px solid var(--accent); }
+.card-sub-title { display:flex; align-items:center; gap:14px; padding:16px 22px; background: linear-gradient(120deg, var(--content-bg), #ffffff 70%); border-bottom:1px solid rgba(var(--shadow-rgb),0.16); }
+.card-sub-num { flex-shrink:0; min-width:38px; height:32px; padding:0 8px; border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:14px; font-weight:800; color:#fff; background:linear-gradient(135deg, var(--accent), var(--accent-light)); box-shadow:0 4px 10px rgba(var(--shadow-rgb),0.35); }
+.card-sub-title h4 { margin:0; font-size:17px; font-weight:800; color:var(--heading); }
+.card-sub-content { padding:20px 24px; background:#fff; }
+.card-sub-content p { color:#333; font-size:16px; line-height:1.8; font-weight:500; margin:0 0 14px; }
+.card-sub-content p:last-child { margin-bottom:0; }
+.card-sub-content h3 { font-size:16px; margin:20px 0 8px; font-weight:800; color:var(--heading); }
+.card-sub-content h3:first-child { margin-top:0; }
+.card-sub-content ul { margin:8px 0 14px 20px; }
+.card-sub-content li { font-size:15px; line-height:1.85; color:#333; font-weight:500; margin-bottom:4px; }
+.card-sub-content .info-box:last-child, .card-sub-content table:last-child, .card-sub-content .code-block:last-child, .card-sub-content .output-block:last-child, .card-sub-content .compare:last-child, .card-sub-content .flow:last-child, .card-sub-content .tbl-wrap:last-child { margin-bottom:0; }
 
-.divider{border:none;border-top:2px dashed #e2e8f0;margin:28px 0}
+.tbl-wrap { overflow-x:auto; margin:15px 0; border-radius:14px; }
+.tbl-wrap table { margin:0; }
+table { width:100%; border-collapse:separate; border-spacing:0; margin:15px 0; border-radius:14px; overflow:hidden; box-shadow:0 10px 24px rgba(var(--shadow-rgb,37,99,235),0.12); }
+table th { background:linear-gradient(120deg, var(--accent-dark,#1e3a8a), var(--accent,#2563eb)); color:#fff; font-size:15px; font-weight:700; padding:13px 18px; text-align:left; letter-spacing:.2px; }
+table td { padding:12px 18px; font-size:14.5px; font-weight:600; border-bottom:1px solid #e8edf7; color:#28324a; background:#fff; vertical-align:top; }
+table tr:last-child td { border-bottom:none; }
+table tr:nth-child(even) td { background: var(--content-bg,#eff6ff); }
+table tr:hover td { background: rgba(var(--shadow-rgb,37,99,235),0.15); transition:background .15s ease; }
+table td code { background:rgba(var(--shadow-rgb,37,99,235),0.1); color: var(--heading,#1e3a8a); padding:2px 6px; border-radius:5px; font-size:13.5px; }
 
-/* FLOW DIAGRAM */
-.flow{display:flex;align-items:center;flex-wrap:wrap;gap:0;margin:20px 0}
-.flow-box{background:#eff6ff;border:2px solid #3b82f6;border-radius:10px;padding:12px 18px;font-size:13px;font-weight:600;color:#1e40af;text-align:center;min-width:100px}
-.flow-box.db{background:#f5f3ff;border-color:#7c3aed;color:#5b21b6}
-.flow-box.view{background:#dcfce7;border-color:#16a34a;color:#15803d}
-.flow-box.user{background:#fff7ed;border-color:#f97316;color:#c2410c}
-.flow-arrow{font-size:22px;color:#94a3b8;padding:0 8px}
-.flow-sub{font-size:11px;color:#64748b;font-weight:400;display:block;margin-top:3px}
-
-/* RESULT MINI TABLE */
-.mini-result{background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;margin:10px 0;display:inline-block;min-width:200px}
-.mini-result-head{background:#1e293b;color:#fff;font-size:11px;font-weight:700;padding:5px 10px;text-transform:uppercase;letter-spacing:.05em}
-.mini-result table{font-size:12px;font-family:monospace}
-.mini-result thead th{background:#334155;color:#fff;padding:5px 10px;font-size:11px;border-radius:0}
-.mini-result tbody td{padding:4px 10px;border-bottom:1px solid #e2e8f0;color:#334155}
-.mini-result tbody tr:last-child td{border-bottom:none}
-.cell-hi{background:#dcfce7;color:#15803d;font-weight:600}
-.cell-warn{background:#fef9c3;color:#92400e}
-.cell-bad{background:#fee2e2;color:#b91c1c}
-
-/* ADVAN/DISADVAN LIST */
-.adv-list{list-style:none;margin:0}
-.adv-list li{display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-bottom:1px solid #f1f5f9;font-size:14px;color:#334155;line-height:1.6}
-.adv-list li:last-child{border-bottom:none}
-.adv-icon{font-size:17px;flex-shrink:0;margin-top:1px}
+footer { text-align:center; padding:30px 20px; color:#9aa3b5; font-size:13px; }
+@media (max-width:768px) { .header h1 { font-size:26px; } .toc a { padding:6px 12px; font-size:12px; } }
 </style>
-<link rel="stylesheet" href="floating-side-nav.css">
 </head>
 <body>
-<div class="container">
+  <div class="container">
 
-<!-- HEADER -->
-<div class="header">
-  <div class="header-eye">SQL Deep Dive — Views</div>
-  <h1>20. SQL Views — Complete Guide</h1>
-  <p class="tag">What views are, why we use them, Views vs Tables vs Materialized Views, CREATE/ALTER/DROP, JOINs, aggregates, performance, and real PostgreSQL examples.</p>
-  <nav class="toc">
-    <a href="#what"     class="tc-red">🔴 What is a View?</a>
-    <a href="#why"      class="tc-red">🔴 Why Use Views?</a>
-    <a href="#vt"       class="tc-org">🟡 View vs Table</a>
-    <a href="#vm"       class="tc-red">🔴 View vs Materialized</a>
-    <a href="#crud"     class="tc-red">🔴 CREATE / ALTER / DROP</a>
-    <a href="#join"     class="tc-org">🟡 View with JOIN</a>
-    <a href="#agg"      class="tc-org">🟡 Aggregate Views</a>
-    <a href="#matview"  class="tc-red">🔴 Materialized View</a>
-    <a href="#perf"     class="tc-red">🔴 Performance</a>
-    <a href="#advdis"   class="tc-org">🟡 Advantages & Disadvantages</a>
-  </nav>
-</div>
-
-<!-- ═══════════════════════════════════════════ -->
-<!-- 1. WHAT IS A VIEW                          -->
-<!-- ═══════════════════════════════════════════ -->
-<div class="card" id="what">
-  <div class="card-title"><span class="topic-num">1</span> What is a View? <span class="star">⭐⭐⭐⭐⭐</span></div>
-  <div class="card-body">
-    <p>A <strong>View</strong> is a <em>named, saved SQL query</em> stored in the database. When you query a view, PostgreSQL runs the underlying query on the fly and returns the result — as if it were a real table.</p>
-
-    <div class="short-answer">
-      <span class="box-label">✅ One-line definition</span>
-      A view is a <strong>virtual table</strong> — it has no data of its own. It's just a saved SELECT statement with a name. Every time you query it, the SELECT runs against the real tables.
+    <!-- HEADER -->
+    <div class="header theme-blue">
+      <h1>PostgreSQL Views — Complete Guide</h1>
+      <p>What views are, how to create and query them, materialized views, performance, and four hands-on practice questions.</p>
+      <div class="toc">
+        <a href="#s1" onclick="document.getElementById('s1').scrollIntoView({behavior:'smooth'});return false;">View Fundamentals</a>
+        <a href="#s2" onclick="document.getElementById('s2').scrollIntoView({behavior:'smooth'});return false;">Working with Views</a>
+        <a href="#s3" onclick="document.getElementById('s3').scrollIntoView({behavior:'smooth'});return false;">Materialized Views &amp; Performance</a>
+        <a href="#s4" onclick="document.getElementById('s4').scrollIntoView({behavior:'smooth'});return false;">Practice Questions</a>
+      </div>
     </div>
 
-    <!-- HOW IT WORKS FLOW -->
-    <h3>How it works</h3>
-    <div class="flow">
-      <div class="flow-box db">Base Tables<span class="flow-sub">users, orders</span></div>
-      <div class="flow-arrow">→</div>
-      <div class="flow-box view">VIEW<span class="flow-sub">saved SELECT query</span></div>
-      <div class="flow-arrow">→</div>
-      <div class="flow-box user">Application / User<span class="flow-sub">queries the view like a table</span></div>
-    </div>
+    <!-- ==================== 1: FUNDAMENTALS ==================== -->
+    <div class="section-divider" id="s1"><span>1. View Fundamentals</span></div>
 
-    <div class="diagram">
-      <span class="box-label">📋 Mental model</span>
-      Think of a view like a <strong>camera pointing at the tables</strong>. The camera doesn't store the photo — it just shows you what the tables look like through a specific lens (your SELECT) at the moment you look.
-    </div>
+    <div class="categories-wrap">
 
-    <div class="code-wrap">
-      <div class="code-bar"><div class="code-dots"><span class="dot-r"></span><span class="dot-y"></span><span class="dot-g"></span></div><span class="code-filename">what_is_view.sql</span><div class="code-bar-right"><span class="pg-badge">PostgreSQL</span></div></div>
-<pre><span class="cm">-- Base tables exist with real data</span>
-<span class="cm">-- users(id, name, email, active)</span>
-<span class="cm">-- orders(id, user_id, total, status, created_at)</span>
-
-<span class="cm">-- Create a view = save a SELECT with a name</span>
+    <!-- 1.1 -->
+    <div class="card-sub cat-1 no-border">
+      <div class="card-sub-title"><span class="card-sub-num">1.1</span><h4>What is a View?</h4></div>
+      <div class="card-sub-content">
+        <p>A <strong>View</strong> in PostgreSQL is a virtual table created from a SQL query. It stores the <strong>query definition</strong>, not the result data. In simple words: <strong>a view is a saved SQL query that behaves like a table.</strong></p>
+        <div class="flow">
+          <div class="flow-step">Base Tables<br><span style="font-weight:400;font-size:0.85rem;opacity:0.75">employees, orders</span></div>
+          <div class="flow-arrow">↓</div>
+          <div class="flow-step">VIEW<br><span style="font-weight:400;font-size:0.85rem;opacity:0.75">saved SELECT query, no data of its own</span></div>
+          <div class="flow-arrow">↓</div>
+          <div class="flow-step" style="border-color:#34d399;color:#6ee7b7">Application / User<br><span style="font-weight:400;font-size:0.85rem;opacity:0.75">queries the view like a table</span></div>
+        </div>
+        <div class="info-box box-tip">💡 <strong>Mental model:</strong> a view is like a camera pointed at the tables. The camera doesn't store the photo — it shows you what the tables look like, through a specific lens (your SELECT), at the moment you look.</div>
+        <div class="code-block">
+          <div class="code-bar"><span class="dot dot-red"></span><span class="dot dot-grey"></span><span class="dot dot-green"></span><span class="filename">what_is_view.sql</span></div>
+          <pre><code><span class="cmt">-- Save a SELECT with a name</span>
 <span class="kw">CREATE VIEW</span> active_users <span class="kw">AS</span>
 <span class="kw">SELECT</span> id, name, email
 <span class="kw">FROM</span>   users
 <span class="kw">WHERE</span>  active = <span class="kw">TRUE</span>;
 
-<span class="cm">-- Query the view exactly like a table</span>
-<span class="kw">SELECT</span> * <span class="kw">FROM</span> active_users;
+<span class="cmt">-- Query it exactly like a table</span>
 <span class="kw">SELECT</span> * <span class="kw">FROM</span> active_users <span class="kw">WHERE</span> name <span class="kw">LIKE</span> <span class="str">'A%'</span>;
 
-<span class="cm">-- PostgreSQL internally expands this to:</span>
+<span class="cmt">-- PostgreSQL substitutes the view's query into yours, effectively running:</span>
 <span class="kw">SELECT</span> id, name, email
 <span class="kw">FROM</span>   users
-<span class="kw">WHERE</span>  active = <span class="kw">TRUE</span>
-  <span class="kw">AND</span>  name <span class="kw">LIKE</span> <span class="str">'A%'</span>;
-<span class="cm">-- The view is substituted inline — NOT run as a separate query first</span></pre>
-    </div>
-
-    <div class="interview">
-      <span class="box-label">🎯 Interview answer</span>
-      "A view is a named stored SELECT query. It behaves like a virtual table — you can SELECT from it, JOIN it, and filter it. It stores no data itself; every access re-runs the underlying query against the base tables."
-    </div>
-  </div>
-</div>
-
-<!-- ═══════════════════════════════════════════ -->
-<!-- 2. WHY USE VIEWS                            -->
-<!-- ═══════════════════════════════════════════ -->
-<div class="card" id="why">
-  <div class="card-title"><span class="topic-num">2</span> Why Do We Use Views? <span class="star">⭐⭐⭐⭐⭐</span></div>
-  <div class="card-body">
-
-    <div class="grid2">
-      <div>
-        <div class="pri-row">
-          <span class="badge">1</span>
-          <div class="pri-content">
-            <strong>Simplify complex queries</strong>
-            <p>Wrap a 50-line JOIN + GROUP BY into a simple name. App devs query <code>SELECT * FROM monthly_revenue</code> instead of writing the full aggregation every time.</p>
-          </div>
+<span class="kw">WHERE</span>  active = <span class="kw">TRUE</span> <span class="kw">AND</span> name <span class="kw">LIKE</span> <span class="str">'A%'</span>;</code></pre>
         </div>
-        <div class="pri-row">
-          <span class="badge badge-green">2</span>
-          <div class="pri-content">
-            <strong>Security — hide sensitive columns</strong>
-            <p>Expose only allowed columns to a role. Grant SELECT on <code>public_users</code> view (no password/SSN) instead of the full users table.</p>
-          </div>
-        </div>
-        <div class="pri-row">
-          <span class="badge badge-purple">3</span>
-          <div class="pri-content">
-            <strong>Reusability — single source of truth</strong>
-            <p>Business logic lives in one view. All apps and reports use the same definition. Change it once, all consumers benefit.</p>
-          </div>
-        </div>
-        <div class="pri-row">
-          <span class="badge badge-orange">4</span>
-          <div class="pri-content">
-            <strong>Abstraction — decouple app from schema</strong>
-            <p>If you rename a column or restructure a table, update the view — the app doesn't change. Views act as a stable API over your tables.</p>
-          </div>
-        </div>
-        <div class="pri-row">
-          <span class="badge badge-teal">5</span>
-          <div class="pri-content">
-            <strong>Row-level security</strong>
-            <p>A view can filter rows by the current user. <code>WHERE tenant_id = current_setting('app.tenant_id')</code> enforces multi-tenant isolation at the DB level.</p>
-          </div>
-        </div>
+        <div class="info-box box-benefit">✅ The view isn't run as a separate query first and then filtered — its definition is merged into the outer query (view inlining). Card 3.2 shows why that matters for indexes.</div>
       </div>
-      <div>
-        <div class="code-wrap" style="margin:0">
-          <div class="code-bar"><div class="code-dots"><span class="dot-r"></span><span class="dot-y"></span><span class="dot-g"></span></div><span class="code-filename">why_views.sql</span><div class="code-bar-right"><span class="pg-badge">PostgreSQL</span></div></div>
-<pre><span class="cm">-- 1. SIMPLIFY — wrap complex JOIN</span>
-<span class="kw">CREATE VIEW</span> user_order_summary <span class="kw">AS</span>
-<span class="kw">SELECT</span>
-  u.id, u.name, u.email,
-  <span class="fn">COUNT</span>(o.id)   <span class="kw">AS</span> total_orders,
-  <span class="fn">SUM</span>(o.total)  <span class="kw">AS</span> lifetime_value
-<span class="kw">FROM</span>   users u
-<span class="kw">LEFT JOIN</span> orders o <span class="kw">ON</span> o.user_id = u.id
-<span class="kw">GROUP BY</span> u.id, u.name, u.email;
+    </div>
 
-<span class="cm">-- App now just writes:</span>
-<span class="kw">SELECT</span> * <span class="kw">FROM</span> user_order_summary
-<span class="kw">WHERE</span> lifetime_value > <span class="num">10000</span>;
+    <!-- 1.2 -->
+    <div class="card-sub cat-1 accent-left">
+      <div class="card-sub-title"><span class="card-sub-num">1.2</span><h4>Why Do We Use Views?</h4></div>
+      <div class="card-sub-content">
+        <p>Suppose an <code>employees</code> table has 10 columns, but you constantly need only a few of them. Instead of rewriting the same SELECT everywhere, give it a name.</p>
+        <div class="compare">
+          <div class="compare-box bad">
+            <h4>❌ Without a view</h4>
+            <div class="code-block">
+              <pre><code><span class="kw">SELECT</span> employee_id, employee_name,
+       department, salary
+<span class="kw">FROM</span>   employees
+<span class="kw">WHERE</span>  salary &gt; <span class="num">30000</span>;
+<span class="cmt">-- repeated in every report</span></code></pre>
+            </div>
+          </div>
+          <div class="compare-box good">
+            <h4>✅ With a view</h4>
+            <div class="code-block">
+              <pre><code><span class="kw">CREATE VIEW</span> high_salary_employees <span class="kw">AS</span>
+<span class="kw">SELECT</span> employee_id, employee_name,
+       department, salary
+<span class="kw">FROM</span>   employees
+<span class="kw">WHERE</span>  salary &gt; <span class="num">30000</span>;
 
+<span class="kw">SELECT</span> * <span class="kw">FROM</span> high_salary_employees;</code></pre>
+            </div>
+          </div>
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <tr><th>Reason</th><th>What you get</th></tr>
+            <tr><td>Simplify complex queries</td><td>Wrap a long JOIN + GROUP BY behind one name; consumers just <code>SELECT</code> from it</td></tr>
+            <tr><td>Security</td><td>Expose only permitted columns/rows — grant access to the view, not the table</td></tr>
+            <tr><td>Reusability</td><td>Business logic lives in one definition; change it once, every consumer benefits</td></tr>
+            <tr><td>Abstraction</td><td>Rename or restructure tables and update only the view — the app sees a stable interface</td></tr>
+            <tr><td>Row-level filtering</td><td>A view can filter rows per user or tenant at the database level</td></tr>
+          </table>
+        </div>
+        <div class="code-block">
+          <div class="code-bar"><span class="dot dot-red"></span><span class="dot dot-grey"></span><span class="dot dot-green"></span><span class="filename">security_and_row_filtering.sql</span></div>
+          <pre><code><span class="cmt">-- Security: hide salary and email from a read-only role</span>
+<span class="kw">CREATE VIEW</span> employee_public <span class="kw">AS</span>
+<span class="kw">SELECT</span> employee_id, employee_name, department
+<span class="kw">FROM</span>   employees;
 
-<span class="cm">-- 2. SECURITY — hide password column</span>
-<span class="kw">CREATE VIEW</span> public_users <span class="kw">AS</span>
-<span class="kw">SELECT</span> id, name, email, created_at
-<span class="kw">FROM</span>   users;
-<span class="cm">-- password, ssn, internal_notes never visible</span>
+<span class="kw">GRANT SELECT ON</span> employee_public <span class="kw">TO</span> readonly_role;
 
-<span class="kw">GRANT SELECT ON</span> public_users <span class="kw">TO</span> readonly_role;
-
-
-<span class="cm">-- 5. ROW-LEVEL — each user sees own rows</span>
+<span class="cmt">-- Row-level filtering: each session sees only its own customer's orders</span>
 <span class="kw">CREATE VIEW</span> my_orders <span class="kw">AS</span>
 <span class="kw">SELECT</span> * <span class="kw">FROM</span> orders
-<span class="kw">WHERE</span> user_id = <span class="fn">current_setting</span>(<span class="str">'app.user_id'</span>)::<span class="typ">INT</span>;</pre>
+<span class="kw">WHERE</span>  customer_id = <span class="fn">current_setting</span>(<span class="str">'app.customer_id'</span>, <span class="kw">true</span>)::<span class="kw">INT</span>;</code></pre>
         </div>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- ═══════════════════════════════════════════ -->
-<!-- 3. VIEW vs TABLE                            -->
-<!-- ═══════════════════════════════════════════ -->
-<div class="card" id="vt">
-  <div class="card-title"><span class="topic-num">3</span> View vs Table <span class="star">⭐⭐⭐⭐⭐</span></div>
-  <div class="card-body">
-    <div class="tbl-wrap">
-      <table>
-        <thead><tr><th>Feature</th><th>Table</th><th>View</th></tr></thead>
-        <tbody>
-          <tr><td><strong>Stores data?</strong></td><td class="cell-hi">✅ Yes — physical rows on disk</td><td class="cell-warn">❌ No — virtual, no storage</td></tr>
-          <tr><td><strong>Data freshness</strong></td><td>Always current (it IS the data)</td><td>Always current (re-runs query live)</td></tr>
-          <tr><td><strong>INSERT / UPDATE / DELETE</strong></td><td>✅ Full DML support</td><td>⚠️ Limited — simple views only</td></tr>
-          <tr><td><strong>Indexes</strong></td><td>✅ Can index any column</td><td>❌ Cannot index directly</td></tr>
-          <tr><td><strong>Schema</strong></td><td>Fixed columns — must ALTER TABLE</td><td>Change SELECT to add columns</td></tr>
-          <tr><td><strong>Performance</strong></td><td>Direct row access</td><td>Re-runs query every time</td></tr>
-          <tr><td><strong>Primary key / FK</strong></td><td>✅ Supported</td><td>❌ Not supported</td></tr>
-          <tr><td><strong>Use for</strong></td><td>Storing actual data</td><td>Presenting / filtering data</td></tr>
-          <tr><td><strong>Created with</strong></td><td><code>CREATE TABLE</code></td><td><code>CREATE VIEW</code></td></tr>
-        </tbody>
-      </table>
-    </div>
-    <div class="remember">
-      <span class="box-label">🧠 Key mental model</span>
-      A table <strong>is</strong> the data. A view is a <strong>window into</strong> the data. The window shows you a specific view of what's there, but the data lives in the table.
-    </div>
-  </div>
-</div>
-
-<!-- ═══════════════════════════════════════════ -->
-<!-- 4. VIEW vs MATERIALIZED VIEW                -->
-<!-- ═══════════════════════════════════════════ -->
-<div class="card" id="vm">
-  <div class="card-title"><span class="topic-num">4</span> View vs Materialized View <span class="star">⭐⭐⭐⭐⭐</span></div>
-  <div class="card-body">
-    <div class="grid2">
-      <div class="cp-box cp-blue">
-        <div class="cp-head">👁️ Regular View</div>
-        <div class="cp-body">
-          <ul>
-            <li>No data stored — runs query live on every access</li>
-            <li>Always shows latest data (real-time)</li>
-            <li>Cannot be indexed directly</li>
-            <li>Performance = underlying query performance</li>
-            <li>No storage cost</li>
-            <li>No refresh needed</li>
-            <li>Good for: real-time data, simple logic</li>
-          </ul>
-        </div>
-      </div>
-      <div class="cp-box cp-purple">
-        <div class="cp-head">🗄️ Materialized View</div>
-        <div class="cp-body">
-          <ul>
-            <li>Data IS physically stored (like a cached table)</li>
-            <li>Data can be stale — must manually REFRESH</li>
-            <li>Can be indexed — very fast reads</li>
-            <li>Performance = reading pre-computed rows (fast!)</li>
-            <li>Uses disk storage</li>
-            <li>Must REFRESH to update data</li>
-            <li>Good for: reports, dashboards, heavy aggregations</li>
-          </ul>
-        </div>
+        <div class="info-box box-tip">💡 By default a view runs with the privileges of its <strong>owner</strong>, which is why granting SELECT on the view works without granting anything on the underlying table. On PostgreSQL 15+, the <code>security_invoker</code> option makes it use the caller's privileges instead.</div>
       </div>
     </div>
 
-    <div class="tbl-wrap">
-      <table>
-        <thead><tr><th>Feature</th><th>View</th><th>Materialized View</th></tr></thead>
-        <tbody>
-          <tr><td><strong>Data stored?</strong></td><td>❌ No</td><td class="cell-hi">✅ Yes</td></tr>
-          <tr><td><strong>Data freshness</strong></td><td class="cell-hi">Always live</td><td class="cell-warn">Stale until REFRESH</td></tr>
-          <tr><td><strong>Speed</strong></td><td>Depends on query</td><td class="cell-hi">Fast (pre-computed)</td></tr>
-          <tr><td><strong>Indexable?</strong></td><td>❌ No</td><td class="cell-hi">✅ Yes</td></tr>
-          <tr><td><strong>Storage cost</strong></td><td class="cell-hi">None</td><td>Yes — disk space</td></tr>
-          <tr><td><strong>Refresh needed?</strong></td><td class="cell-hi">Never</td><td>Yes — manually or scheduled</td></tr>
-          <tr><td><strong>Best for</strong></td><td>Real-time, security, abstraction</td><td>Reports, dashboards, heavy aggregations</td></tr>
-        </tbody>
-      </table>
+    <!-- 1.3 -->
+    <div class="card-sub cat-1">
+      <div class="card-sub-title"><span class="card-sub-num">1.3</span><h4>View vs Table &amp; Does a View Show Latest Records?</h4></div>
+      <div class="card-sub-content">
+        <h3>View vs Table</h3>
+        <div class="tbl-wrap">
+          <table>
+            <tr><th>Feature</th><th>Table</th><th>View</th></tr>
+            <tr><td>Stores data?</td><td>✅ Yes — physical rows on disk</td><td>❌ No — only the query definition</td></tr>
+            <tr><td>Data freshness</td><td>Always current (it is the data)</td><td>Always current (query re-runs live)</td></tr>
+            <tr><td>INSERT / UPDATE / DELETE</td><td>✅ Full support</td><td>⚠️ Only simple views (card 2.3)</td></tr>
+            <tr><td>Indexes</td><td>✅ On any column</td><td>❌ Not directly (base-table indexes still help)</td></tr>
+            <tr><td>Primary key / foreign key</td><td>✅ Supported</td><td>❌ Not supported</td></tr>
+            <tr><td>Changing columns</td><td><code>ALTER TABLE</code></td><td>Change the SELECT (<code>CREATE OR REPLACE VIEW</code>)</td></tr>
+            <tr><td>Performance</td><td>Direct row access</td><td>Re-runs the underlying query every time</td></tr>
+            <tr><td>Use for</td><td>Storing actual data</td><td>Presenting, filtering and securing data</td></tr>
+            <tr><td>Created with</td><td><code>CREATE TABLE</code></td><td><code>CREATE VIEW</code></td></tr>
+          </table>
+        </div>
+        <div class="info-box box-benefit">✅ <strong>Remember:</strong> Table → stores actual data. View → stores the query definition. Materialized View → stores the query result.</div>
+
+        <h3>Does a View Show Latest Records?</h3>
+        <p><strong>Yes — a normal view always does.</strong> It keeps no separate copy of the data, so PostgreSQL runs the underlying query against the current table contents every time you select from it.</p>
+        <div class="code-block">
+          <div class="code-bar"><span class="dot dot-red"></span><span class="dot dot-grey"></span><span class="dot dot-green"></span><span class="filename">latest_records.sql</span></div>
+          <pre><code><span class="kw">CREATE VIEW</span> employee_view <span class="kw">AS</span>
+<span class="kw">SELECT</span> employee_id, employee_name, salary
+<span class="kw">FROM</span>   employees;
+
+<span class="kw">SELECT</span> * <span class="kw">FROM</span> employee_view;          <span class="cmt">-- 2 rows</span>
+
+<span class="kw">INSERT INTO</span> employees (employee_name, salary)
+<span class="kw">VALUES</span> (<span class="str">'Shivam'</span>, <span class="num">50000</span>);
+
+<span class="kw">SELECT</span> * <span class="kw">FROM</span> employee_view;          <span class="cmt">-- now 3 rows</span></code></pre>
+        </div>
+        <div class="output-block">
+          <div class="output-bar">Before the INSERT</div>
+          <pre> employee_id | employee_name | salary
+-------------+---------------+--------
+           1 | Rahul         |  30000
+           2 | Amit          |  40000</pre>
+        </div>
+        <div class="output-block">
+          <div class="output-bar">After the INSERT — no refresh needed</div>
+          <pre> employee_id | employee_name | salary
+-------------+---------------+--------
+           1 | Rahul         |  30000
+           2 | Amit          |  40000
+           3 | Shivam        |  50000</pre>
+        </div>
+        <p>The same applies to UPDATE and DELETE on the table — the next query against the view reflects them immediately.</p>
+        <div class="compare">
+          <div class="compare-box good">
+            <h4>Normal view</h4>
+            <p style="margin-top:0">Always shows the latest data — it re-runs the query on every access.</p>
+          </div>
+          <div class="compare-box bad">
+            <h4>Materialized view</h4>
+            <p style="margin-top:0">Shows data as of its last <code>REFRESH</code>. New rows stay invisible until you refresh it (card 3.1).</p>
+          </div>
+        </div>
+        <div class="info-box box-warning">⚠️ <strong>One gotcha:</strong> if a view uses <code>SELECT *</code>, PostgreSQL expands the star into an explicit column list <strong>when the view is created</strong>. Columns added to the table later don't appear in the view until you recreate it. Listing columns explicitly avoids the surprise.</div>
+        <div class="code-block">
+          <div class="code-bar"><span class="dot dot-red"></span><span class="dot dot-grey"></span><span class="dot dot-green"></span><span class="filename">select_star_gotcha.sql</span></div>
+          <pre><code><span class="kw">CREATE VIEW</span> all_employees <span class="kw">AS SELECT</span> * <span class="kw">FROM</span> employees;
+
+<span class="kw">ALTER TABLE</span> employees <span class="kw">ADD COLUMN</span> phone <span class="kw">TEXT</span>;
+
+<span class="kw">SELECT</span> * <span class="kw">FROM</span> all_employees;   <span class="cmt">-- still has no phone column</span>
+
+<span class="cmt">-- Re-expand the star (new column goes at the end, so OR REPLACE is allowed)</span>
+<span class="kw">CREATE OR REPLACE VIEW</span> all_employees <span class="kw">AS SELECT</span> * <span class="kw">FROM</span> employees;</code></pre>
+        </div>
+      </div>
     </div>
 
-    <div class="diagram">
-      <span class="box-label">📋 When to pick which</span>
-      <strong>View</strong> → data must always be current (order status, user info, live filters)<br>
-      <strong>Materialized View</strong> → data is expensive to compute and a few minutes of staleness is OK (monthly revenue, analytics dashboards, recommendation scores)
-    </div>
-  </div>
-</div>
-
-<!-- ═══════════════════════════════════════════ -->
-<!-- 5. CREATE / ALTER / DROP                    -->
-<!-- ═══════════════════════════════════════════ -->
-<div class="card" id="crud">
-  <div class="card-title"><span class="topic-num">5</span> CREATE VIEW · CREATE OR REPLACE · ALTER VIEW · DROP VIEW <span class="star">⭐⭐⭐⭐⭐</span></div>
-  <div class="card-body">
-    <div class="code-wrap">
-      <div class="code-bar"><div class="code-dots"><span class="dot-r"></span><span class="dot-y"></span><span class="dot-g"></span></div><span class="code-filename">view_ddl.sql</span><div class="code-bar-right"><span class="pg-badge">PostgreSQL</span></div></div>
-<pre><span class="cm">──────────────────────────────────────────────────────────</span>
-<span class="cm">  CREATE VIEW</span>
-<span class="cm">──────────────────────────────────────────────────────────</span>
-<span class="kw">CREATE VIEW</span> active_users <span class="kw">AS</span>
-<span class="kw">SELECT</span> id, name, email
-<span class="kw">FROM</span>   users
-<span class="kw">WHERE</span>  active = <span class="kw">TRUE</span>;
-
-<span class="cm">-- With column aliases in the view definition</span>
-<span class="kw">CREATE VIEW</span> order_totals (user_name, total_spent) <span class="kw">AS</span>
-<span class="kw">SELECT</span> u.name, <span class="fn">SUM</span>(o.total)
-<span class="kw">FROM</span>   users u
-<span class="kw">JOIN</span>   orders o <span class="kw">ON</span> o.user_id = u.id
-<span class="kw">GROUP BY</span> u.name;
-
-
-<span class="cm">──────────────────────────────────────────────────────────</span>
-<span class="cm">  CREATE OR REPLACE VIEW — update without DROP</span>
-<span class="cm">──────────────────────────────────────────────────────────</span>
-<span class="kw">CREATE OR REPLACE VIEW</span> active_users <span class="kw">AS</span>
-<span class="kw">SELECT</span> id, name, email, created_at  <span class="cm">-- added created_at</span>
-<span class="kw">FROM</span>   users
-<span class="kw">WHERE</span>  active = <span class="kw">TRUE</span>;
-<span class="cm">-- ✅ Safe — existing GRANTs and dependent queries preserved</span>
-<span class="cm">-- ⚠️ New columns can only be APPENDED (cannot remove or reorder existing ones)</span>
-
-
-<span class="cm">──────────────────────────────────────────────────────────</span>
-<span class="cm">  ALTER VIEW — rename or change owner / options</span>
-<span class="cm">──────────────────────────────────────────────────────────</span>
-<span class="cm">-- Rename a view</span>
-<span class="kw">ALTER VIEW</span> active_users <span class="kw">RENAME TO</span> live_users;
-
-<span class="cm">-- Change owner</span>
-<span class="kw">ALTER VIEW</span> active_users <span class="kw">OWNER TO</span> new_owner;
-
-<span class="cm">-- Rename a column in the view</span>
-<span class="kw">ALTER VIEW</span> active_users <span class="kw">RENAME COLUMN</span> email <span class="kw">TO</span> contact_email;
-
-<span class="cm">-- Set check option (prevents inserts/updates that would disappear from view)</span>
-<span class="kw">ALTER VIEW</span> active_users <span class="kw">SET</span> (check_option = local);
-
-
-<span class="cm">──────────────────────────────────────────────────────────</span>
-<span class="cm">  DROP VIEW</span>
-<span class="cm">──────────────────────────────────────────────────────────</span>
-<span class="kw">DROP VIEW</span>             active_users;           <span class="cm">-- error if other views depend on it</span>
-<span class="kw">DROP VIEW IF EXISTS</span>   active_users;           <span class="cm">-- safe drop</span>
-<span class="kw">DROP VIEW</span>             active_users <span class="kw">CASCADE</span>;  <span class="cm">-- also drops dependent views!</span>
-<span class="kw">DROP VIEW</span>             active_users <span class="kw">RESTRICT</span>; <span class="cm">-- default — refuses if dependencies exist</span>
-
-
-<span class="cm">──────────────────────────────────────────────────────────</span>
-<span class="cm">  INSPECT A VIEW DEFINITION</span>
-<span class="cm">──────────────────────────────────────────────────────────</span>
-<span class="kw">SELECT</span> definition
-<span class="kw">FROM</span>   pg_views
-<span class="kw">WHERE</span>  viewname = <span class="str">'active_users'</span>;
-
-<span class="cm">-- Or use psql shortcut:</span>
-\d+ active_users</pre>
+    <!-- 1.4 -->
+    <div class="card-sub cat-1 accent-left">
+      <div class="card-sub-title"><span class="card-sub-num">1.4</span><h4>View vs Materialized View</h4></div>
+      <div class="card-sub-content">
+        <div class="compare">
+          <div class="compare-box good">
+            <h4>👁️ Normal View</h4>
+            <ul>
+              <li>Stores only the query definition</li>
+              <li>Runs the query live on every access</li>
+              <li>Always current</li>
+              <li>Can't be indexed directly</li>
+              <li>No extra storage, no refresh</li>
+              <li>Good for: real-time data, security, abstraction</li>
+            </ul>
+          </div>
+          <div class="compare-box good">
+            <h4>🗄️ Materialized View</h4>
+            <ul>
+              <li>Stores the query definition <em>and</em> the result</li>
+              <li>Reads pre-computed rows</li>
+              <li>Stale until <code>REFRESH</code></li>
+              <li>Can be indexed — very fast reads</li>
+              <li>Uses disk space</li>
+              <li>Good for: reports, dashboards, heavy aggregations</li>
+            </ul>
+          </div>
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <tr><th>Feature</th><th>View</th><th>Materialized View</th></tr>
+            <tr><td>Stores query definition</td><td>Yes</td><td>Yes</td></tr>
+            <tr><td>Stores query result</td><td>No</td><td>Yes</td></tr>
+            <tr><td>Fetches fresh data</td><td>On every query</td><td>Only after refresh</td></tr>
+            <tr><td>Query performance</td><td>Same as the underlying query</td><td>Often much faster for expensive queries</td></tr>
+            <tr><td>Indexable</td><td>No</td><td>Yes</td></tr>
+            <tr><td>Storage</td><td>None</td><td>Yes</td></tr>
+          </table>
+        </div>
+        <div class="info-box box-tip">💡 <strong>When to pick which:</strong> normal view → data must always be current (order status, live filters). Materialized view → the query is expensive and a few minutes of staleness is fine (monthly revenue, analytics dashboards).</div>
+      </div>
     </div>
 
-    <div class="warning">
-      <span class="box-label">⚠️ CREATE OR REPLACE rule</span>
-      You can only <strong>add columns at the end</strong>. You cannot remove columns, reorder them, or change their data types with OR REPLACE. To do that, you must <code>DROP VIEW</code> and <code>CREATE VIEW</code> again.
     </div>
-  </div>
-</div>
 
-<!-- ═══════════════════════════════════════════ -->
-<!-- 6. VIEW WITH JOIN                           -->
-<!-- ═══════════════════════════════════════════ -->
-<div class="card" id="join">
-  <div class="card-title"><span class="topic-num">6</span> View with JOIN <span class="star">⭐⭐⭐⭐⭐</span></div>
-  <div class="card-body">
-    <p>Views are most valuable when they wrap complex multi-table JOINs. Instead of writing the same JOIN in 10 different queries, define it once in a view.</p>
+    <!-- ==================== 2: WORKING WITH VIEWS ==================== -->
+    <div class="section-divider" id="s2"><span>2. Working with Views</span></div>
 
-    <div class="code-wrap">
-      <div class="code-bar"><div class="code-dots"><span class="dot-r"></span><span class="dot-y"></span><span class="dot-g"></span></div><span class="code-filename">view_with_join.sql</span><div class="code-bar-right"><span class="pg-badge">PostgreSQL</span></div></div>
-<pre><span class="cm">-- Schema</span>
-<span class="cm">-- users(id, name, email, dept_id)</span>
-<span class="cm">-- orders(id, user_id, total, status, created_at)</span>
-<span class="cm">-- departments(id, name)</span>
+    <div class="categories-wrap">
 
+    <!-- 2.1 -->
+    <div class="card-sub cat-2 no-border">
+      <div class="card-sub-title"><span class="card-sub-num">2.1</span><h4>Create a View (Syntax) &amp; How to Fetch Data from a View</h4></div>
+      <div class="card-sub-content">
+        <h3>Create a view</h3>
+        <div class="code-block">
+          <div class="code-bar"><span class="dot dot-red"></span><span class="dot dot-grey"></span><span class="dot dot-green"></span><span class="filename">create_view.sql</span></div>
+          <pre><code><span class="cmt">-- Syntax</span>
+<span class="kw">CREATE VIEW</span> view_name <span class="kw">AS</span>
+<span class="kw">SELECT</span> column1, column2
+<span class="kw">FROM</span>   table_name
+<span class="kw">WHERE</span>  condition;
 
-<span class="cm">── INNER JOIN VIEW ──────────────────────────────────────</span>
-<span class="kw">CREATE VIEW</span> orders_with_user <span class="kw">AS</span>
-<span class="kw">SELECT</span>
-  o.id         <span class="kw">AS</span> order_id,
-  o.total,
-  o.status,
-  o.created_at,
-  u.name       <span class="kw">AS</span> customer_name,
-  u.email      <span class="kw">AS</span> customer_email
+<span class="cmt">-- Example</span>
+<span class="kw">CREATE VIEW</span> it_employees <span class="kw">AS</span>
+<span class="kw">SELECT</span> employee_id, employee_name, salary
+<span class="kw">FROM</span>   employees
+<span class="kw">WHERE</span>  department = <span class="str">'IT'</span>;
+
+<span class="cmt">-- Column aliases can be set in the view header instead of in the SELECT</span>
+<span class="kw">CREATE VIEW</span> customer_totals (customer, total_spent) <span class="kw">AS</span>
+<span class="kw">SELECT</span> c.customer_name, <span class="fn">SUM</span>(o.total_amount)
+<span class="kw">FROM</span>   customers c
+<span class="kw">JOIN</span>   orders o <span class="kw">ON</span> o.customer_id = c.customer_id
+<span class="kw">GROUP BY</span> c.customer_name;</code></pre>
+        </div>
+
+        <h3>Fetch data from a view</h3>
+        <p>A view is used exactly like a table. For these examples, assume a view that exposes the department too:</p>
+        <div class="code-block">
+          <div class="code-bar"><span class="dot dot-red"></span><span class="dot dot-grey"></span><span class="dot dot-green"></span><span class="filename">fetch_from_view.sql</span></div>
+          <pre><code><span class="kw">CREATE VIEW</span> employee_directory <span class="kw">AS</span>
+<span class="kw">SELECT</span> employee_id, employee_name, department, salary
+<span class="kw">FROM</span>   employees;
+
+<span class="cmt">-- SELECT</span>
+<span class="kw">SELECT</span> * <span class="kw">FROM</span> employee_directory;
+
+<span class="cmt">-- WHERE</span>
+<span class="kw">SELECT</span> * <span class="kw">FROM</span> employee_directory <span class="kw">WHERE</span> salary &gt; <span class="num">50000</span>;
+
+<span class="cmt">-- ORDER BY + LIMIT</span>
+<span class="kw">SELECT</span> * <span class="kw">FROM</span> employee_directory <span class="kw">ORDER BY</span> salary <span class="kw">DESC</span> <span class="kw">LIMIT</span> <span class="num">5</span>;
+
+<span class="cmt">-- JOIN a view with a table</span>
+<span class="kw">SELECT</span> e.employee_name, d.department_name
+<span class="kw">FROM</span>   employee_directory e
+<span class="kw">JOIN</span>   departments d <span class="kw">ON</span> e.department = d.department_name;
+
+<span class="cmt">-- GROUP BY on a view</span>
+<span class="kw">SELECT</span> department, <span class="fn">AVG</span>(salary)
+<span class="kw">FROM</span>   employee_directory
+<span class="kw">GROUP BY</span> department;</code></pre>
+        </div>
+        <div class="info-box box-warning">⚠️ A view exposes only the columns in its SELECT list. <code>it_employees</code> above has no <code>department</code> column, so you can't filter or group by it through that view — which is why <code>employee_directory</code> includes it.</div>
+        <div class="info-box box-benefit">✅ Filters you add on top of a view are merged into its definition: <code>SELECT * FROM it_employees WHERE salary &gt; 50000</code> runs as <code>… WHERE department = 'IT' AND salary &gt; 50000</code> against <code>employees</code>.</div>
+      </div>
+    </div>
+
+    <!-- 2.2 -->
+    <div class="card-sub cat-2 accent-left">
+      <div class="card-sub-title"><span class="card-sub-num">2.2</span><h4>CREATE OR REPLACE / ALTER / DROP</h4></div>
+      <div class="card-sub-content">
+        <div class="code-block">
+          <div class="code-bar"><span class="dot dot-red"></span><span class="dot dot-grey"></span><span class="dot dot-green"></span><span class="filename">view_ddl.sql</span></div>
+          <pre><code><span class="cmt">-- CREATE OR REPLACE: change the definition without dropping the view</span>
+<span class="kw">CREATE OR REPLACE VIEW</span> employee_view <span class="kw">AS</span>
+<span class="kw">SELECT</span> employee_id, employee_name, salary, department   <span class="cmt">-- department appended at the end</span>
+<span class="kw">FROM</span>   employees
+<span class="kw">WHERE</span>  salary &gt; <span class="num">40000</span>;
+
+<span class="cmt">-- ALTER: rename, change owner, rename a column, set options</span>
+<span class="kw">ALTER VIEW</span> employee_view <span class="kw">RENAME TO</span> staff_view;
+<span class="kw">ALTER VIEW</span> staff_view    <span class="kw">OWNER TO</span> new_owner;
+<span class="kw">ALTER VIEW</span> staff_view    <span class="kw">RENAME COLUMN</span> salary <span class="kw">TO</span> pay;
+<span class="kw">ALTER VIEW</span> staff_view    <span class="kw">SET</span> (check_option = local);
+
+<span class="cmt">-- DROP</span>
+<span class="kw">DROP VIEW</span> staff_view;
+<span class="kw">DROP VIEW IF EXISTS</span> staff_view;            <span class="cmt">-- no error if it's missing</span>
+<span class="kw">DROP VIEW</span> staff_view <span class="kw">RESTRICT</span>;           <span class="cmt">-- default: refuse if other objects depend on it</span>
+<span class="kw">DROP VIEW</span> staff_view <span class="kw">CASCADE</span>;            <span class="cmt">-- also drops dependent views</span>
+
+<span class="cmt">-- Inspect a view's definition</span>
+<span class="kw">SELECT</span> definition <span class="kw">FROM</span> pg_views <span class="kw">WHERE</span> viewname = <span class="str">'staff_view'</span>;
+<span class="cmt">-- or in psql:  \d+ staff_view</span></code></pre>
+        </div>
+        <div class="info-box box-warning">⚠️ <strong>OR REPLACE rules:</strong> existing columns must keep their names, order and data types; you can only add new columns at the end. To remove, reorder or retype columns, <code>DROP VIEW</code> and create it again.</div>
+        <div class="info-box box-benefit">✅ Dropping a view never deletes the underlying table or its rows. The reverse is stricter: <code>DROP TABLE employees</code> fails while a view depends on it, and <code>DROP TABLE employees CASCADE</code> drops the dependent views along with it.</div>
+      </div>
+    </div>
+
+    <!-- 2.3 -->
+    <div class="card-sub cat-2">
+      <div class="card-sub-title"><span class="card-sub-num">2.3</span><h4>INSERT / UPDATE / DELETE Through a View</h4></div>
+      <div class="card-sub-content">
+        <p>PostgreSQL lets you modify data through certain views — the change is applied to the underlying table.</p>
+        <div class="code-block">
+          <div class="code-bar"><span class="dot dot-red"></span><span class="dot dot-grey"></span><span class="dot dot-green"></span><span class="filename">modify_through_view.sql</span></div>
+          <pre><code><span class="kw">UPDATE</span> employee_view
+<span class="kw">SET</span>    salary = <span class="num">60000</span>
+<span class="kw">WHERE</span>  employee_id = <span class="num">1</span>;          <span class="cmt">-- updates the real employees row</span>
+
+<span class="kw">DELETE FROM</span> employee_view
+<span class="kw">WHERE</span>  employee_id = <span class="num">1</span>;          <span class="cmt">-- deletes the real employees row</span></code></pre>
+        </div>
+        <div class="compare">
+          <div class="compare-box good">
+            <h4>✅ Automatically updatable</h4>
+            <p style="margin-top:0">A simple view selecting from <strong>one table</strong> (or another updatable view), with none of the constructs listed on the right.</p>
+          </div>
+          <div class="compare-box bad">
+            <h4>❌ Read-only</h4>
+            <ul>
+              <li><code>GROUP BY</code>, aggregates, <code>HAVING</code></li>
+              <li><code>DISTINCT</code></li>
+              <li><code>UNION</code> / <code>INTERSECT</code> / <code>EXCEPT</code></li>
+              <li><code>LIMIT</code> / <code>OFFSET</code>, window functions</li>
+              <li>Multi-table <code>JOIN</code> views</li>
+            </ul>
+          </div>
+        </div>
+        <p>Join views can be made writable with <code>INSTEAD OF</code> triggers, but that's explicit extra work.</p>
+        <h3>WITH CHECK OPTION</h3>
+        <p>Without it, an update can push a row out of the view's filter, so the row silently disappears from the view. <code>WITH CHECK OPTION</code> rejects such changes.</p>
+        <div class="code-block">
+          <div class="code-bar"><span class="dot dot-red"></span><span class="dot dot-grey"></span><span class="dot dot-green"></span><span class="filename">check_option.sql</span></div>
+          <pre><code><span class="kw">CREATE VIEW</span> high_salary_employees <span class="kw">AS</span>
+<span class="kw">SELECT</span> employee_id, employee_name, salary
+<span class="kw">FROM</span>   employees
+<span class="kw">WHERE</span>  salary &gt; <span class="num">80000</span>
+<span class="kw">WITH CHECK OPTION</span>;
+
+<span class="kw">UPDATE</span> high_salary_employees <span class="kw">SET</span> salary = <span class="num">50000</span> <span class="kw">WHERE</span> employee_id = <span class="num">7</span>;
+<span class="cmt">-- ERROR: new row violates check option for view "high_salary_employees"</span></code></pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2.4 -->
+    <div class="card-sub cat-2 accent-left">
+      <div class="card-sub-title"><span class="card-sub-num">2.4</span><h4>Views with JOIN and Aggregates</h4></div>
+      <div class="card-sub-content">
+        <h3>JOIN views</h3>
+        <p>Views earn their keep when they wrap multi-table JOINs — write the JOIN once instead of in every query.</p>
+        <div class="code-block">
+          <div class="code-bar"><span class="dot dot-red"></span><span class="dot dot-grey"></span><span class="dot dot-green"></span><span class="filename">join_views.sql</span></div>
+          <pre><code><span class="kw">CREATE VIEW</span> order_summary <span class="kw">AS</span>
+<span class="kw">SELECT</span> o.order_id, c.customer_name, o.order_date, o.status, o.total_amount
 <span class="kw">FROM</span>   orders o
-<span class="kw">INNER JOIN</span> users u <span class="kw">ON</span> u.id = o.user_id;
+<span class="kw">JOIN</span>   customers c <span class="kw">ON</span> o.customer_id = c.customer_id;
 
-<span class="cm">-- Use it:</span>
-<span class="kw">SELECT</span> * <span class="kw">FROM</span> orders_with_user <span class="kw">WHERE</span> status = <span class="str">'pending'</span>;
-<span class="kw">SELECT</span> * <span class="kw">FROM</span> orders_with_user <span class="kw">WHERE</span> customer_name = <span class="str">'Aman'</span>;
+<span class="kw">SELECT</span> * <span class="kw">FROM</span> order_summary <span class="kw">WHERE</span> status = <span class="str">'pending'</span>;
 
-
-<span class="cm">── THREE-TABLE JOIN VIEW ────────────────────────────────</span>
-<span class="kw">CREATE VIEW</span> employee_details <span class="kw">AS</span>
-<span class="kw">SELECT</span>
-  e.id,
-  e.name        <span class="kw">AS</span> employee,
-  d.name        <span class="kw">AS</span> department,
-  m.name        <span class="kw">AS</span> manager
+<span class="cmt">-- Three tables (assumes employees.manager_id)</span>
+<span class="kw">CREATE VIEW</span> employee_manager_view <span class="kw">AS</span>
+<span class="kw">SELECT</span> e.employee_id, e.employee_name <span class="kw">AS</span> employee,
+       d.department_name   <span class="kw">AS</span> department,
+       m.employee_name     <span class="kw">AS</span> manager
 <span class="kw">FROM</span>   employees e
-<span class="kw">INNER JOIN</span> departments d  <span class="kw">ON</span> d.id  = e.dept_id
-<span class="kw">LEFT  JOIN</span> employees   m  <span class="kw">ON</span> m.id  = e.manager_id;
+<span class="kw">JOIN</span>   departments d <span class="kw">ON</span> d.department_id = e.department_id
+<span class="kw">LEFT JOIN</span> employees m ON m.employee_id = e.manager_id;
 
-<span class="cm">-- Clean, simple access:</span>
-<span class="kw">SELECT</span> employee, department, manager
-<span class="kw">FROM</span>   employee_details
-<span class="kw">WHERE</span>  department = <span class="str">'Engineering'</span>
-<span class="kw">ORDER BY</span> employee;
+<span class="cmt">-- A view on top of another view</span>
+<span class="kw">CREATE VIEW</span> pending_order_summary <span class="kw">AS</span>
+<span class="kw">SELECT</span> * <span class="kw">FROM</span> order_summary <span class="kw">WHERE</span> status = <span class="str">'pending'</span>;</code></pre>
+        </div>
+        <div class="info-box box-tip">💡 Views can be built on views, but keep the chain to two or three levels. Deeply nested views are hard to debug and hard to reason about for performance.</div>
 
+        <h3>Aggregate views</h3>
+        <div class="code-block">
+          <div class="code-bar"><span class="dot dot-red"></span><span class="dot dot-grey"></span><span class="dot dot-green"></span><span class="filename">aggregate_views.sql</span></div>
+          <pre><code><span class="cmt">-- COUNT, with a FILTER for a conditional count</span>
+<span class="kw">CREATE VIEW</span> customer_order_count <span class="kw">AS</span>
+<span class="kw">SELECT</span> c.customer_id, c.customer_name,
+       <span class="fn">COUNT</span>(o.order_id) <span class="kw">AS</span> total_orders,
+       <span class="fn">COUNT</span>(o.order_id) <span class="kw">FILTER</span> (<span class="kw">WHERE</span> o.status = <span class="str">'paid'</span>) <span class="kw">AS</span> paid_orders
+<span class="kw">FROM</span>   customers c
+<span class="kw">LEFT JOIN</span> orders o <span class="kw">ON</span> o.customer_id = c.customer_id
+<span class="kw">GROUP BY</span> c.customer_id, c.customer_name;
 
-<span class="cm">── JOIN A VIEW WITH ANOTHER TABLE ────────────────────────</span>
-<span class="kw">SELECT</span> v.customer_name, v.total, p.name <span class="kw">AS</span> product
-<span class="kw">FROM</span>   orders_with_user v
-<span class="kw">JOIN</span>   order_items oi <span class="kw">ON</span> oi.order_id = v.order_id
-<span class="kw">JOIN</span>   products    p  <span class="kw">ON</span> p.id = oi.product_id
-<span class="kw">WHERE</span>  v.status = <span class="str">'paid'</span>;</pre>
-    </div>
-
-    <div class="tip">
-      <span class="box-label">💡 View on view</span>
-      You can build views on top of other views. Keep the chain shallow (max 2–3 levels) — deeply nested views make debugging and performance analysis very hard.
-    </div>
-  </div>
-</div>
-
-<!-- ═══════════════════════════════════════════ -->
-<!-- 7. AGGREGATE VIEWS                          -->
-<!-- ═══════════════════════════════════════════ -->
-<div class="card" id="agg">
-  <div class="card-title"><span class="topic-num">7</span> Aggregate Views — GROUP BY, COUNT, SUM, AVG <span class="star">⭐⭐⭐⭐⭐</span></div>
-  <div class="card-body">
-    <p>Aggregate views are one of the most common real-world uses — wrapping GROUP BY queries that would otherwise be repeated in every report or dashboard query.</p>
-
-    <div class="code-wrap">
-      <div class="code-bar"><div class="code-dots"><span class="dot-r"></span><span class="dot-y"></span><span class="dot-g"></span></div><span class="code-filename">aggregate_views.sql</span><div class="code-bar-right"><span class="pg-badge">PostgreSQL</span></div></div>
-<pre><span class="cm">── COUNT — total orders per user ───────────────────────</span>
-<span class="kw">CREATE VIEW</span> user_order_count <span class="kw">AS</span>
-<span class="kw">SELECT</span>
-  u.id,
-  u.name,
-  <span class="fn">COUNT</span>(o.id)                             <span class="kw">AS</span> total_orders,
-  <span class="fn">COUNT</span>(o.id) <span class="kw">FILTER</span> (<span class="kw">WHERE</span> o.status = <span class="str">'paid'</span>) <span class="kw">AS</span> paid_orders
-<span class="kw">FROM</span>   users u
-<span class="kw">LEFT JOIN</span> orders o <span class="kw">ON</span> o.user_id = u.id
-<span class="kw">GROUP BY</span> u.id, u.name;
-
-<span class="kw">SELECT</span> * <span class="kw">FROM</span> user_order_count <span class="kw">ORDER BY</span> total_orders <span class="kw">DESC</span>;
-
-
-<span class="cm">── SUM + AVG — revenue stats ──────────────────────────</span>
+<span class="cmt">-- SUM / AVG / MAX / MIN per month</span>
 <span class="kw">CREATE VIEW</span> monthly_revenue <span class="kw">AS</span>
-<span class="kw">SELECT</span>
-  <span class="fn">DATE_TRUNC</span>(<span class="str">'month'</span>, created_at)   <span class="kw">AS</span> month,
-  <span class="fn">COUNT</span>(*)                           <span class="kw">AS</span> order_count,
-  <span class="fn">SUM</span>(total)                         <span class="kw">AS</span> total_revenue,
-  <span class="fn">AVG</span>(total)                         <span class="kw">AS</span> avg_order_value,
-  <span class="fn">MAX</span>(total)                         <span class="kw">AS</span> largest_order,
-  <span class="fn">MIN</span>(total)                         <span class="kw">AS</span> smallest_order
+<span class="kw">SELECT</span> <span class="fn">DATE_TRUNC</span>(<span class="str">'month'</span>, order_date) <span class="kw">AS</span> month,
+       <span class="fn">COUNT</span>(*)          <span class="kw">AS</span> order_count,
+       <span class="fn">SUM</span>(total_amount) <span class="kw">AS</span> total_revenue,
+       <span class="fn">AVG</span>(total_amount) <span class="kw">AS</span> avg_order_value,
+       <span class="fn">MAX</span>(total_amount) <span class="kw">AS</span> largest_order
 <span class="kw">FROM</span>   orders
 <span class="kw">WHERE</span>  status = <span class="str">'paid'</span>
-<span class="kw">GROUP BY</span> <span class="num">1</span>
-<span class="kw">ORDER BY</span> <span class="num">1</span> <span class="kw">DESC</span>;
+<span class="kw">GROUP BY</span> <span class="num">1</span>;
 
-<span class="cm">-- Simple to query:</span>
-<span class="kw">SELECT</span> month, total_revenue
-<span class="kw">FROM</span>   monthly_revenue
-<span class="kw">WHERE</span>  month >= <span class="str">'2024-01-01'</span>;
-
-
-<span class="cm">── HAVING inside view — filter aggregated results ──────</span>
+<span class="cmt">-- HAVING filters the aggregated result</span>
 <span class="kw">CREATE VIEW</span> high_value_customers <span class="kw">AS</span>
-<span class="kw">SELECT</span>
-  u.id,
-  u.name,
-  <span class="fn">COUNT</span>(o.id)  <span class="kw">AS</span> orders,
-  <span class="fn">SUM</span>(o.total) <span class="kw">AS</span> lifetime_value
-<span class="kw">FROM</span>   users u
-<span class="kw">JOIN</span>   orders o <span class="kw">ON</span> o.user_id = u.id
-<span class="kw">GROUP BY</span> u.id, u.name
-<span class="kw">HAVING</span>   <span class="fn">SUM</span>(o.total) > <span class="num">50000</span>;       <span class="cm">-- only customers > ₹50k</span>
-
-<span class="kw">SELECT</span> name, lifetime_value
-<span class="kw">FROM</span>   high_value_customers
-<span class="kw">ORDER BY</span> lifetime_value <span class="kw">DESC</span>;</pre>
+<span class="kw">SELECT</span> c.customer_id, c.customer_name, <span class="fn">SUM</span>(o.total_amount) <span class="kw">AS</span> lifetime_value
+<span class="kw">FROM</span>   customers c
+<span class="kw">JOIN</span>   orders o <span class="kw">ON</span> o.customer_id = c.customer_id
+<span class="kw">GROUP BY</span> c.customer_id, c.customer_name
+<span class="kw">HAVING</span> <span class="fn">SUM</span>(o.total_amount) &gt; <span class="num">50000</span>;</code></pre>
+        </div>
+        <div class="info-box box-warning">⚠️ Aggregate views are read-only. Anything with <code>GROUP BY</code>, an aggregate, <code>DISTINCT</code>, <code>HAVING</code> or <code>UNION</code> can't be the target of INSERT, UPDATE or DELETE.</div>
+      </div>
     </div>
 
-    <div class="warning">
-      <span class="box-label">⚠️ Aggregate views are NOT updatable</span>
-      Any view containing <code>GROUP BY</code>, <code>COUNT</code>, <code>SUM</code>, <code>AVG</code>, <code>DISTINCT</code>, <code>HAVING</code>, or <code>UNION</code> is read-only. You cannot INSERT, UPDATE, or DELETE through it.
     </div>
-  </div>
-</div>
 
-<!-- ═══════════════════════════════════════════ -->
-<!-- 8. MATERIALIZED VIEW                        -->
-<!-- ═══════════════════════════════════════════ -->
-<div class="card" id="matview">
-  <div class="card-title"><span class="topic-num">8</span> Materialized View & REFRESH <span class="star">⭐⭐⭐⭐⭐</span></div>
-  <div class="card-body">
-    <p>A <strong>Materialized View</strong> physically stores the result of the SELECT query. It's like a cached snapshot of an expensive query. You must <code>REFRESH</code> it to pull in new data.</p>
+    <!-- ==================== 3: MATERIALIZED VIEWS & PERFORMANCE ==================== -->
+    <div class="section-divider" id="s3"><span>3. Materialized Views, Performance &amp; Trade-offs</span></div>
 
-    <div class="code-wrap">
-      <div class="code-bar"><div class="code-dots"><span class="dot-r"></span><span class="dot-y"></span><span class="dot-g"></span></div><span class="code-filename">materialized_view.sql</span><div class="code-bar-right"><span class="pg-badge">PostgreSQL</span></div></div>
-<pre><span class="cm">──────────────────────────────────────────────────────────</span>
-<span class="cm">  CREATE MATERIALIZED VIEW</span>
-<span class="cm">──────────────────────────────────────────────────────────</span>
-<span class="kw">CREATE MATERIALIZED VIEW</span> monthly_revenue_mat <span class="kw">AS</span>
-<span class="kw">SELECT</span>
-  <span class="fn">DATE_TRUNC</span>(<span class="str">'month'</span>, created_at)  <span class="kw">AS</span> month,
-  <span class="fn">COUNT</span>(*)                          <span class="kw">AS</span> order_count,
-  <span class="fn">SUM</span>(total)                        <span class="kw">AS</span> total_revenue,
-  <span class="fn">AVG</span>(total)                        <span class="kw">AS</span> avg_order_value
+    <div class="categories-wrap">
+
+    <!-- 3.1 -->
+    <div class="card-sub cat-3 no-border">
+      <div class="card-sub-title"><span class="card-sub-num">3.1</span><h4>Materialized Views and REFRESH</h4></div>
+      <div class="card-sub-content">
+        <p>A <strong>materialized view</strong> stores the query result physically — a cached snapshot of an expensive query. It doesn't update on its own; you <code>REFRESH</code> it.</p>
+        <div class="code-block">
+          <div class="code-bar"><span class="dot dot-red"></span><span class="dot dot-grey"></span><span class="dot dot-green"></span><span class="filename">materialized_view_basics.sql</span></div>
+          <pre><code><span class="kw">CREATE MATERIALIZED VIEW</span> employee_salary_summary <span class="kw">AS</span>
+<span class="kw">SELECT</span> department_id,
+       <span class="fn">AVG</span>(salary) <span class="kw">AS</span> avg_salary,
+       <span class="fn">MAX</span>(salary) <span class="kw">AS</span> max_salary
+<span class="kw">FROM</span>   employees
+<span class="kw">GROUP BY</span> department_id;
+
+<span class="cmt">-- Salaries change in employees... the materialized view does NOT.</span>
+<span class="kw">REFRESH MATERIALIZED VIEW</span> employee_salary_summary;   <span class="cmt">-- now it does</span></code></pre>
+        </div>
+        <h3>Indexes and concurrent refresh</h3>
+        <div class="code-block">
+          <div class="code-bar"><span class="dot dot-red"></span><span class="dot dot-grey"></span><span class="dot dot-green"></span><span class="filename">materialized_view_concurrent.sql</span></div>
+          <pre><code><span class="kw">CREATE MATERIALIZED VIEW</span> monthly_revenue_mat <span class="kw">AS</span>
+<span class="kw">SELECT</span> <span class="fn">DATE_TRUNC</span>(<span class="str">'month'</span>, order_date) <span class="kw">AS</span> month,
+       <span class="fn">COUNT</span>(*)          <span class="kw">AS</span> order_count,
+       <span class="fn">SUM</span>(total_amount) <span class="kw">AS</span> total_revenue,
+       <span class="fn">AVG</span>(total_amount) <span class="kw">AS</span> avg_order_value
 <span class="kw">FROM</span>   orders
 <span class="kw">WHERE</span>  status = <span class="str">'paid'</span>
-<span class="kw">GROUP BY</span> <span class="num">1</span>
-<span class="kw">ORDER BY</span> <span class="num">1</span> <span class="kw">DESC</span>;
+<span class="kw">GROUP BY</span> <span class="num">1</span>;
 
+<span class="cmt">-- Unlike a normal view, a materialized view can be indexed</span>
+<span class="kw">CREATE UNIQUE INDEX</span> idx_monthly_revenue_mat_month <span class="kw">ON</span> monthly_revenue_mat (month);
 
-<span class="cm">── ADD INDEX — this is the big advantage over regular views</span>
-<span class="kw">CREATE INDEX</span> idx_mat_month <span class="kw">ON</span> monthly_revenue_mat (month);
-<span class="kw">CREATE INDEX</span> idx_mat_rev   <span class="kw">ON</span> monthly_revenue_mat (total_revenue <span class="kw">DESC</span>);
-
-
-<span class="cm">──────────────────────────────────────────────────────────</span>
-<span class="cm">  REFRESH — update the stored data</span>
-<span class="cm">──────────────────────────────────────────────────────────</span>
-<span class="cm">-- Full refresh (locks the mat view during rebuild — readers blocked)</span>
+<span class="cmt">-- Plain refresh: rebuilds the data and blocks readers while it runs</span>
 <span class="kw">REFRESH MATERIALIZED VIEW</span> monthly_revenue_mat;
 
-<span class="cm">-- CONCURRENTLY — no read lock (PostgreSQL 9.4+)</span>
-<span class="cm">-- Requires a UNIQUE index on the mat view</span>
-<span class="kw">CREATE UNIQUE INDEX</span> idx_mat_month_uniq <span class="kw">ON</span> monthly_revenue_mat (month);
-<span class="kw">REFRESH MATERIALIZED VIEW CONCURRENTLY</span> monthly_revenue_mat;
-<span class="cm">-- ✅ Readers can still query while refresh runs</span>
-
-
-<span class="cm">──────────────────────────────────────────────────────────</span>
-<span class="cm">  SCHEDULE REFRESH — using pg_cron extension</span>
-<span class="cm">──────────────────────────────────────────────────────────</span>
+<span class="cmt">-- Concurrent refresh: readers keep working during the refresh</span>
+<span class="kw">REFRESH MATERIALIZED VIEW CONCURRENTLY</span> monthly_revenue_mat;</code></pre>
+        </div>
+        <div class="info-box box-warning">⚠️ <code>REFRESH … CONCURRENTLY</code> requires at least one <strong>UNIQUE index</strong> on the materialized view (without one, PostgreSQL raises an error), and the view must already be populated — it can't be used on one created <code>WITH NO DATA</code> before its first refresh.</div>
+        <h3>Schedule it, inspect it, drop it</h3>
+        <div class="code-block">
+          <div class="code-bar"><span class="dot dot-red"></span><span class="dot dot-grey"></span><span class="dot dot-green"></span><span class="filename">materialized_view_ops.sql</span></div>
+          <pre><code><span class="cmt">-- Schedule a nightly refresh at 2 AM with the pg_cron extension</span>
 <span class="kw">CREATE EXTENSION IF NOT EXISTS</span> pg_cron;
-
-<span class="cm">-- Refresh every night at 2 AM</span>
 <span class="kw">SELECT</span> <span class="fn">cron.schedule</span>(
   <span class="str">'refresh-monthly-revenue'</span>,
   <span class="str">'0 2 * * *'</span>,
   <span class="str">$$REFRESH MATERIALIZED VIEW CONCURRENTLY monthly_revenue_mat$$</span>
 );
 
+<span class="cmt">-- List materialized views and whether they hold data</span>
+<span class="kw">SELECT</span> matviewname, ispopulated <span class="kw">FROM</span> pg_matviews <span class="kw">WHERE</span> schemaname = <span class="str">'public'</span>;
 
-<span class="cm">──────────────────────────────────────────────────────────</span>
-<span class="cm">  INSPECT / DROP</span>
-<span class="cm">──────────────────────────────────────────────────────────</span>
-<span class="cm">-- List materialized views</span>
-<span class="kw">SELECT</span> matviewname, definition, ispopulated
-<span class="kw">FROM</span>   pg_matviews
-<span class="kw">WHERE</span>  schemaname = <span class="str">'public'</span>;
-
-<span class="cm">-- Check when it was last refreshed (via pg_stat_user_tables)</span>
-<span class="kw">SELECT</span> relname, last_autoanalyze, last_analyze
-<span class="kw">FROM</span>   pg_stat_user_tables
-<span class="kw">WHERE</span>  relname = <span class="str">'monthly_revenue_mat'</span>;
-
-<span class="kw">DROP MATERIALIZED VIEW</span>             monthly_revenue_mat;
-<span class="kw">DROP MATERIALIZED VIEW IF EXISTS</span>   monthly_revenue_mat;
-<span class="kw">DROP MATERIALIZED VIEW</span>             monthly_revenue_mat <span class="kw">CASCADE</span>;</pre>
+<span class="kw">DROP MATERIALIZED VIEW IF EXISTS</span> monthly_revenue_mat;</code></pre>
+        </div>
+        <div class="info-box box-tip">💡 PostgreSQL doesn't record when a materialized view was last refreshed. If consumers need to know how stale the data is, log refresh times yourself (for example in a small audit table written by the refresh job).</div>
+      </div>
     </div>
 
-    <div class="note">
-      <span class="box-label">📌 CONCURRENTLY requirement</span>
-      <code>REFRESH CONCURRENTLY</code> requires a <strong>UNIQUE index</strong> on the materialized view. Without it, PostgreSQL cannot detect which rows changed and falls back to a full relock. Always add a unique index on the natural key column before using concurrent refresh.
-    </div>
-  </div>
-</div>
+    <!-- 3.2 -->
+    <div class="card-sub cat-3 accent-left">
+      <div class="card-sub-title"><span class="card-sub-num">3.2</span><h4>Performance</h4></div>
+      <div class="card-sub-content">
+        <div class="compare">
+          <div class="compare-box bad">
+            <h4>❌ Normal view — no speed-up</h4>
+            <p style="margin-top:0">It doesn't cache anything. Every query re-runs the underlying SELECT, so performance matches writing the query inline. You can't index a normal view. The benefit is cleaner code, not faster execution.</p>
+          </div>
+          <div class="compare-box good">
+            <h4>✅ Materialized view — real speed-up</h4>
+            <p style="margin-top:0">Reads pre-computed rows, and you <strong>can</strong> index them. A heavy aggregation that takes seconds becomes an indexed lookup.</p>
+          </div>
+        </div>
+        <div class="code-block">
+          <div class="code-bar"><span class="dot dot-red"></span><span class="dot dot-grey"></span><span class="dot dot-green"></span><span class="filename">view_performance.sql</span></div>
+          <pre><code><span class="cmt">-- Normal view: the aggregation runs again on every query</span>
+<span class="kw">EXPLAIN ANALYZE</span> <span class="kw">SELECT</span> * <span class="kw">FROM</span> monthly_revenue <span class="kw">WHERE</span> month = <span class="str">'2024-01-01'</span>;
+<span class="cmt">-- illustrative: HashAggregate over a Seq Scan on orders → ~8400 ms on a very large table</span>
 
-<!-- ═══════════════════════════════════════════ -->
-<!-- 9. PERFORMANCE                              -->
-<!-- ═══════════════════════════════════════════ -->
-<div class="card" id="perf">
-  <div class="card-title"><span class="topic-num">9</span> Performance — Do Views improve performance? Indexes? <span class="star">⭐⭐⭐⭐⭐</span></div>
-  <div class="card-body">
+<span class="cmt">-- Materialized view: an indexed lookup into stored rows</span>
+<span class="kw">EXPLAIN ANALYZE</span> <span class="kw">SELECT</span> * <span class="kw">FROM</span> monthly_revenue_mat <span class="kw">WHERE</span> month = <span class="str">'2024-01-01'</span>;
+<span class="cmt">-- illustrative: Index Scan using idx_monthly_revenue_mat_month → well under 1 ms</span>
 
-    <div class="grid2">
-      <div class="cp-box cp-bad">
-        <div class="cp-head">❌ Regular View — NO performance gain</div>
-        <div class="cp-body">
-          A regular view does <strong>not cache results</strong>. Every query against the view re-runs the full underlying SELECT. Performance is <em>identical</em> to writing the query inline.<br><br>
-          You cannot add indexes to a regular view.<br><br>
-          The only "performance" benefit is cleaner code — not faster execution. In fact, deeply nested views can make the query planner's job harder.
+<span class="cmt">-- Indexes on the BASE table still help a simple normal view</span>
+<span class="kw">CREATE INDEX</span> idx_employees_department <span class="kw">ON</span> employees (department);
+
+<span class="kw">EXPLAIN</span> <span class="kw">SELECT</span> * <span class="kw">FROM</span> it_employees <span class="kw">WHERE</span> salary &gt; <span class="num">50000</span>;
+<span class="cmt">-- the view is merged into the query, so the planner can use the index on department</span></code></pre>
+        </div>
+        <div class="info-box box-warning">⚠️ The timings above are illustrative, not benchmarks — run <code>EXPLAIN ANALYZE</code> on your own data. Simple views are merged into the outer query, but views with aggregates, <code>DISTINCT</code> or <code>LIMIT</code> are planned differently, so don't assume base-table indexes help in the same way.</div>
+        <div class="tbl-wrap">
+          <table>
+            <tr><th>Scenario</th><th>Normal view</th><th>Materialized view</th></tr>
+            <tr><td>Simple filter on an indexed column</td><td>Fast — base index used via merging</td><td>Fast — its own index</td></tr>
+            <tr><td>Heavy GROUP BY over millions of rows</td><td>Slow — recomputed every time</td><td>Fast — pre-computed</td></tr>
+            <tr><td>Data must always be current</td><td>✅ Always live</td><td>❌ Stale until refresh</td></tr>
+            <tr><td>Dashboard where hourly refresh is fine</td><td>Often too slow</td><td>✅ Ideal</td></tr>
+          </table>
         </div>
       </div>
-      <div class="cp-box cp-ok">
-        <div class="cp-head">✅ Materialized View — REAL performance gain</div>
-        <div class="cp-body">
-          Stores the pre-computed result. Reads hit the cached data, not the base tables.<br><br>
-          You <strong>CAN</strong> add indexes on a materialized view — B-Tree, partial, composite, covering — all of them.<br><br>
-          Result: a query that took 8 seconds (heavy GROUP BY over 50M rows) now takes 3ms because it reads from a pre-built indexed table.
+    </div>
+
+    <!-- 3.3 -->
+    <div class="card-sub cat-3">
+      <div class="card-sub-title"><span class="card-sub-num">3.3</span><h4>Advantages and Disadvantages of Views</h4></div>
+      <div class="card-sub-content">
+        <div class="compare">
+          <div class="compare-box good">
+            <h4>✅ Advantages</h4>
+            <ul>
+              <li><strong>Security</strong> — expose only allowed columns and rows</li>
+              <li><strong>Reusability</strong> — write a complex JOIN once, use it everywhere</li>
+              <li><strong>Simplicity</strong> — <code>SELECT * FROM order_summary</code> instead of a 40-line query</li>
+              <li><strong>Abstraction</strong> — decouple the app from the schema</li>
+              <li><strong>Consistency</strong> — "active user" or "paid order" is defined once</li>
+              <li><strong>No extra storage</strong> for normal views</li>
+            </ul>
+          </div>
+          <div class="compare-box bad">
+            <h4>❌ Disadvantages</h4>
+            <ul>
+              <li><strong>No speed-up</strong> for normal views — a slow query stays slow</li>
+              <li><strong>Limited updatability</strong> — joins and aggregates are read-only</li>
+              <li><strong>Nested views</strong> get hard to debug and plan</li>
+              <li><strong>Materialized views go stale</strong> and need a refresh strategy</li>
+              <li><strong>Materialized views cost storage</strong> and refresh time</li>
+              <li><strong>Dependencies</strong> — <code>DROP … CASCADE</code> can silently remove dependent views</li>
+            </ul>
+          </div>
         </div>
+        <div class="tbl-wrap">
+          <table>
+            <tr><th>Use case</th><th>Use</th><th>Why</th></tr>
+            <tr><td>Hide sensitive columns from a role</td><td>Normal view</td><td>Grant SELECT on the view, not the table</td></tr>
+            <tr><td>Simplify a JOIN used in many places</td><td>Normal view</td><td>One definition, no extra storage</td></tr>
+            <tr><td>Real-time order status</td><td>Normal view</td><td>Data must always be current</td></tr>
+            <tr><td>Multi-tenant row filtering</td><td>Normal view</td><td>The filter must run live on every query</td></tr>
+            <tr><td>Monthly revenue report</td><td>Materialized view</td><td>Expensive GROUP BY — compute on a schedule</td></tr>
+            <tr><td>Analytics dashboard (hourly refresh OK)</td><td>Materialized view</td><td>Fast, indexable reads; staleness is acceptable</td></tr>
+          </table>
+        </div>
+        <div class="info-box box-benefit">✅ <strong>Golden rule:</strong> views give you simplicity and security; materialized views give you performance. Never reach for a view to cover for a missing index — fix the index.</div>
       </div>
     </div>
 
-    <div class="code-wrap">
-      <div class="code-bar"><div class="code-dots"><span class="dot-r"></span><span class="dot-y"></span><span class="dot-g"></span></div><span class="code-filename">view_performance.sql</span><div class="code-bar-right"><span class="pg-badge">PostgreSQL</span></div></div>
-<pre><span class="cm">── Regular view — check EXPLAIN (re-runs underlying query) ──</span>
-<span class="kw">EXPLAIN ANALYZE</span>
-<span class="kw">SELECT</span> * <span class="kw">FROM</span> monthly_revenue <span class="kw">WHERE</span> month = <span class="str">'2024-01-01'</span>;
-<span class="cm">-- PostgreSQL inlines the view:  HashAggregate → Seq Scan on orders</span>
-<span class="cm">-- Execution Time: 8420ms  ← full GROUP BY on 50M rows every time</span>
-
-
-<span class="cm">── Materialized view — hits pre-built data ───────────────────</span>
-<span class="kw">EXPLAIN ANALYZE</span>
-<span class="kw">SELECT</span> * <span class="kw">FROM</span> monthly_revenue_mat <span class="kw">WHERE</span> month = <span class="str">'2024-01-01'</span>;
-<span class="cm">-- Index Scan using idx_mat_month on monthly_revenue_mat</span>
-<span class="cm">-- Execution Time: 0.3ms  ← indexed pre-computed row</span>
-
-
-<span class="cm">── Can indexes on BASE TABLES help regular views? ──────────</span>
-<span class="cm">-- YES — because the view's query runs against the base tables</span>
-<span class="cm">-- If orders.created_at is indexed, the view query benefits from it</span>
-
-<span class="kw">CREATE INDEX</span> idx_orders_created <span class="kw">ON</span> orders(created_at);
-
-<span class="kw">EXPLAIN ANALYZE</span>
-<span class="kw">SELECT</span> * <span class="kw">FROM</span> monthly_revenue
-<span class="kw">WHERE</span>  month >= <span class="str">'2024-01-01'</span>;
-<span class="cm">-- PostgreSQL can now use idx_orders_created to filter before grouping</span>
-<span class="cm">-- Much faster than without the base table index</span>
-
-
-<span class="cm">── VIEW query inlining — PostgreSQL is smart ───────────────</span>
-<span class="cm">-- PostgreSQL does NOT run the view as a separate subquery first</span>
-<span class="cm">-- It merges the view SQL with the outer query (view merging / inlining)</span>
-<span class="cm">-- This means outer WHERE filters are pushed INTO the view query</span>
-<span class="cm">-- and base table indexes are fully used</span>
-
-<span class="kw">SELECT</span> * <span class="kw">FROM</span> active_users <span class="kw">WHERE</span> name = <span class="str">'Aman'</span>;
-<span class="cm">-- Executed as: SELECT id,name,email FROM users WHERE active=TRUE AND name='Aman'</span>
-<span class="cm">-- Index on users.name is used!  ← view inlining at work</span></pre>
     </div>
 
-    <div class="tbl-wrap">
-      <table>
-        <thead><tr><th>Scenario</th><th>Regular View</th><th>Materialized View</th></tr></thead>
-        <tbody>
-          <tr><td>Simple filter (WHERE on indexed col)</td><td class="cell-hi">Fast — base index used via inlining</td><td class="cell-hi">Fast — own index</td></tr>
-          <tr><td>Heavy GROUP BY on millions of rows</td><td class="cell-bad">Slow — runs full aggregation every time</td><td class="cell-hi">Fast — pre-computed</td></tr>
-          <tr><td>Multi-table JOIN (indexed FKs)</td><td class="cell-warn">OK — depends on base indexes</td><td class="cell-hi">Fast — result cached</td></tr>
-          <tr><td>Real-time data requirement</td><td class="cell-hi">✅ Always current</td><td class="cell-bad">❌ Stale until REFRESH</td></tr>
-          <tr><td>Dashboard / report (hourly refresh OK)</td><td class="cell-bad">Too slow for heavy queries</td><td class="cell-hi">✅ Ideal</td></tr>
-        </tbody>
-      </table>
+    <!-- ==================== 4: PRACTICE QUESTIONS ==================== -->
+    <div class="section-divider" id="s4"><span>4. PostgreSQL VIEW — 4 Practice Questions</span></div>
+
+    <div class="categories-wrap">
+
+    <!-- schema -->
+    <div class="card-sub cat-4 no-border">
+      <div class="card-sub-title"><h4>Tables assumed in these questions</h4></div>
+      <div class="card-sub-content">
+        <p>The questions don't specify a schema, so these solutions assume the tables below. Adjust names if yours differ.</p>
+        <div class="code-block">
+          <div class="code-bar"><span class="dot dot-red"></span><span class="dot dot-grey"></span><span class="dot dot-green"></span><span class="filename">assumed_schema</span></div>
+          <pre><code>employees   (employee_id, employee_name, email, salary, job_id, department_id)
+jobs        (job_id, job_title)
+departments (department_id, department_name)
+
+customers   (customer_id, customer_name)
+orders      (order_id, customer_id, order_date, status, total_amount)
+order_items (order_item_id, order_id, product_id, quantity, unit_price, discount)</code></pre>
+        </div>
+        <div class="info-box box-tip">💡 <code>discount</code> is assumed to be a fraction (<code>0.10</code> = 10%). If yours is a percentage (<code>10</code>), use <code>(1 - discount / 100)</code> in Question 3.</div>
+      </div>
     </div>
+
+    <!-- Q1 -->
+    <div class="card-sub cat-4 accent-left">
+      <div class="card-sub-title"><span class="card-sub-num">Q1</span><h4>Create a View with JOIN</h4></div>
+      <div class="card-sub-content">
+        <div class="info-box box-tip">📝 <strong>Task:</strong> create a view named <code>employee_details</code> showing employee ID, employee name, email, salary, job title, and department name.</div>
+        <h3>Solution</h3>
+        <div class="code-block">
+          <div class="code-bar"><span class="dot dot-red"></span><span class="dot dot-grey"></span><span class="dot dot-green"></span><span class="filename">q1_employee_details.sql</span></div>
+          <pre><code><span class="kw">CREATE VIEW</span> employee_details <span class="kw">AS</span>
+<span class="kw">SELECT</span> e.employee_id,
+       e.employee_name,
+       e.email,
+       e.salary,
+       j.job_title,
+       d.department_name
+<span class="kw">FROM</span>   employees e
+<span class="kw">LEFT JOIN</span> jobs        j <span class="kw">ON</span> j.job_id        = e.job_id
+<span class="kw">LEFT JOIN</span> departments d <span class="kw">ON</span> d.department_id = e.department_id;</code></pre>
+        </div>
+        <h3>Check</h3>
+        <div class="code-block">
+          <div class="code-bar"><span class="dot dot-red"></span><span class="dot dot-grey"></span><span class="dot dot-green"></span><span class="filename">q1_check.sql</span></div>
+          <pre><code><span class="kw">SELECT</span> * <span class="kw">FROM</span> employee_details <span class="kw">ORDER BY</span> employee_id <span class="kw">LIMIT</span> <span class="num">3</span>;</code></pre>
+        </div>
+        <div class="output-block">
+          <div class="output-bar">Sample output — your data will differ</div>
+          <pre> employee_id | employee_name | email            | salary | job_title | department_name
+-------------+---------------+------------------+--------+-----------+-----------------
+         101 | Rahul         | rahul@corp.com   |  30000 | Developer | IT
+         102 | Amit          | amit@corp.com    |  40000 | Analyst   | Finance
+         103 | Shivam        | shivam@corp.com  |  50000 | Manager   | IT</pre>
+        </div>
+        <div class="info-box box-benefit">✅ <strong>Why LEFT JOIN:</strong> an inner join would silently drop any employee with no job or department. LEFT JOIN keeps them in the view with NULLs. Use INNER JOIN only if you want to exclude those rows.</div>
+      </div>
+    </div>
+
+    <!-- Q2 -->
+    <div class="card-sub cat-4">
+      <div class="card-sub-title"><span class="card-sub-num">Q2</span><h4>Create a View with GROUP BY</h4></div>
+      <div class="card-sub-content">
+        <div class="info-box box-tip">📝 <strong>Task:</strong> create a view named <code>department_salary_summary</code> showing department name, total employees, average salary, and maximum salary.</div>
+        <h3>Solution</h3>
+        <div class="code-block">
+          <div class="code-bar"><span class="dot dot-red"></span><span class="dot dot-grey"></span><span class="dot dot-green"></span><span class="filename">q2_department_salary_summary.sql</span></div>
+          <pre><code><span class="kw">CREATE VIEW</span> department_salary_summary <span class="kw">AS</span>
+<span class="kw">SELECT</span> d.department_name,
+       <span class="fn">COUNT</span>(e.employee_id)       <span class="kw">AS</span> total_employees,
+       <span class="fn">ROUND</span>(<span class="fn">AVG</span>(e.salary), <span class="num">2</span>) <span class="kw">AS</span> avg_salary,
+       <span class="fn">MAX</span>(e.salary)              <span class="kw">AS</span> max_salary
+<span class="kw">FROM</span>   departments d
+<span class="kw">LEFT JOIN</span> employees e <span class="kw">ON</span> e.department_id = d.department_id
+<span class="kw">GROUP BY</span> d.department_id, d.department_name;</code></pre>
+        </div>
+        <h3>Check</h3>
+        <div class="code-block">
+          <div class="code-bar"><span class="dot dot-red"></span><span class="dot dot-grey"></span><span class="dot dot-green"></span><span class="filename">q2_check.sql</span></div>
+          <pre><code><span class="kw">SELECT</span> * <span class="kw">FROM</span> department_salary_summary <span class="kw">ORDER BY</span> avg_salary <span class="kw">DESC</span> <span class="kw">NULLS LAST</span>;</code></pre>
+        </div>
+        <div class="output-block">
+          <div class="output-bar">Sample output — your data will differ</div>
+          <pre> department_name | total_employees | avg_salary | max_salary
+-----------------+-----------------+------------+------------
+ IT              |               2 |   40000.00 |      50000
+ Finance         |               1 |   40000.00 |      40000
+ Legal           |               0 |            |</pre>
+        </div>
+        <div class="info-box box-benefit">✅ <strong>Why <code>COUNT(e.employee_id)</code>:</strong> counting a column from the employees side gives 0 for a department with no employees. <code>COUNT(*)</code> would report 1 for it, because the LEFT JOIN still produces one row. Averages and maximums for such a department are NULL.</div>
+        <div class="info-box box-warning">⚠️ This view uses <code>GROUP BY</code> and aggregates, so it's read-only (card 2.3).</div>
+      </div>
+    </div>
+
+    <!-- Q3 -->
+    <div class="card-sub cat-4 accent-left">
+      <div class="card-sub-title"><span class="card-sub-num">Q3</span><h4>Create a View with JOIN and Aggregation</h4></div>
+      <div class="card-sub-content">
+        <div class="info-box box-tip">📝 <strong>Task:</strong> create a view named <code>customer_spending</code> showing customer ID, customer name, and total spending. Exclude cancelled orders. Calculate spending using quantity, unit price, and discount.</div>
+        <h3>Solution</h3>
+        <div class="code-block">
+          <div class="code-bar"><span class="dot dot-red"></span><span class="dot dot-grey"></span><span class="dot dot-green"></span><span class="filename">q3_customer_spending.sql</span></div>
+          <pre><code><span class="kw">CREATE VIEW</span> customer_spending <span class="kw">AS</span>
+<span class="kw">SELECT</span> c.customer_id,
+       c.customer_name,
+       <span class="fn">COALESCE</span>(
+         <span class="fn">SUM</span>(oi.quantity * oi.unit_price * (<span class="num">1</span> - oi.discount)),
+         <span class="num">0</span>
+       ) <span class="kw">AS</span> total_spending
+<span class="kw">FROM</span>   customers c
+<span class="kw">LEFT JOIN</span> orders o
+       <span class="kw">ON</span> o.customer_id = c.customer_id
+      <span class="kw">AND</span> o.status &lt;&gt; <span class="str">'cancelled'</span>
+<span class="kw">LEFT JOIN</span> order_items oi
+       <span class="kw">ON</span> oi.order_id = o.order_id
+<span class="kw">GROUP BY</span> c.customer_id, c.customer_name;</code></pre>
+        </div>
+        <h3>Check</h3>
+        <div class="code-block">
+          <div class="code-bar"><span class="dot dot-red"></span><span class="dot dot-grey"></span><span class="dot dot-green"></span><span class="filename">q3_check.sql</span></div>
+          <pre><code><span class="kw">SELECT</span> * <span class="kw">FROM</span> customer_spending <span class="kw">ORDER BY</span> total_spending <span class="kw">DESC</span>;</code></pre>
+        </div>
+        <div class="output-block">
+          <div class="output-bar">Sample output — your data will differ</div>
+          <pre> customer_id | customer_name | total_spending
+-------------+---------------+----------------
+           7 | Priya         |       18450.00
+           3 | Rohan         |        9200.50
+           9 | Neha          |              0</pre>
+        </div>
+        <div class="info-box box-benefit">✅ <strong>Why the status filter is in the ON clause:</strong> putting <code>o.status &lt;&gt; 'cancelled'</code> in a WHERE clause would turn the LEFT JOIN into an inner join and drop customers whose orders were all cancelled (or who have none). In ON, those customers stay in the view with a spending of 0. If you only want customers who actually spent, use inner joins instead.</div>
+        <div class="info-box box-tip">💡 If <code>status</code> can be NULL, <code>&lt;&gt; 'cancelled'</code> evaluates to NULL and excludes that order. Use <code>o.status IS DISTINCT FROM 'cancelled'</code> to keep such orders.</div>
+      </div>
+    </div>
+
+    <!-- Q4 -->
+    <div class="card-sub cat-4">
+      <div class="card-sub-title"><span class="card-sub-num">Q4</span><h4>Update Data Through a View</h4></div>
+      <div class="card-sub-content">
+        <div class="info-box box-tip">📝 <strong>Task:</strong> create a view named <code>employee_salary_view</code> containing employee ID, employee name, and salary. Update an employee's salary through this view and verify the change in the original <code>employees</code> table.</div>
+        <h3>Solution</h3>
+        <div class="code-block">
+          <div class="code-bar"><span class="dot dot-red"></span><span class="dot dot-grey"></span><span class="dot dot-green"></span><span class="filename">q4_employee_salary_view.sql</span></div>
+          <pre><code><span class="cmt">-- 1. Create the view (single table, no aggregates → automatically updatable)</span>
+<span class="kw">CREATE VIEW</span> employee_salary_view <span class="kw">AS</span>
+<span class="kw">SELECT</span> employee_id, employee_name, salary
+<span class="kw">FROM</span>   employees;
+
+<span class="cmt">-- 2. Update through the view</span>
+<span class="kw">UPDATE</span> employee_salary_view
+<span class="kw">SET</span>    salary = <span class="num">65000</span>
+<span class="kw">WHERE</span>  employee_id = <span class="num">101</span>;</code></pre>
+        </div>
+        <h3>Verify in the original table</h3>
+        <div class="code-block">
+          <div class="code-bar"><span class="dot dot-red"></span><span class="dot dot-grey"></span><span class="dot dot-green"></span><span class="filename">q4_verify.sql</span></div>
+          <pre><code><span class="kw">SELECT</span> employee_id, employee_name, salary
+<span class="kw">FROM</span>   employees
+<span class="kw">WHERE</span>  employee_id = <span class="num">101</span>;</code></pre>
+        </div>
+        <div class="output-block">
+          <div class="output-bar">Sample output — your data will differ</div>
+          <pre> employee_id | employee_name | salary
+-------------+---------------+--------
+         101 | Rahul         |  65000</pre>
+        </div>
+        <div class="info-box box-benefit">✅ The change is in <code>employees</code>, because a view has no data of its own — the UPDATE was applied to the base table. Selecting from <code>employee_salary_view</code> shows the same 65000.</div>
+        <div class="info-box box-tip">💡 Add <code>RETURNING *</code> to the UPDATE to see the changed row immediately. Through this view you can only touch the three exposed columns; trying to set <code>email</code> would fail because the view doesn't have it.</div>
+      </div>
+    </div>
+
+    </div>
+
   </div>
-</div>
 
-<!-- ═══════════════════════════════════════════ -->
-<!-- 10. ADVANTAGES & DISADVANTAGES             -->
-<!-- ═══════════════════════════════════════════ -->
-<div class="card" id="advdis" style="border:3px solid #2563eb">
-  <div class="card-title" style="background:linear-gradient(135deg,#2563eb,#7c3aed)"><span class="topic-num">10</span> Advantages & Disadvantages of Views <span class="star">⭐⭐⭐⭐⭐</span></div>
-  <div class="card-body">
+  <footer>PostgreSQL Views — Complete Guide</footer>
 
-    <div class="grid2">
-      <div>
-        <h3 style="color:#15803d">✅ Advantages</h3>
-        <ul class="adv-list">
-          <li><span class="adv-icon">🔒</span><div><strong>Security</strong> — expose only allowed columns/rows. Grant SELECT on a view instead of the whole table. Hide passwords, SSNs, internal fields.</div></li>
-          <li><span class="adv-icon">♻️</span><div><strong>Reusability</strong> — write complex JOIN once, use everywhere. 10 dashboards all read from one view definition.</div></li>
-          <li><span class="adv-icon">🧹</span><div><strong>Simplicity</strong> — application code stays clean. <code>SELECT * FROM user_order_summary</code> vs a 40-line query.</div></li>
-          <li><span class="adv-icon">🔌</span><div><strong>Abstraction</strong> — decouple app from schema. Rename a column in the view; app doesn't change. Views are a stable API.</div></li>
-          <li><span class="adv-icon">📐</span><div><strong>Consistency</strong> — business logic (active users, paid orders) defined once. No risk of 5 developers writing 5 slightly different definitions.</div></li>
-          <li><span class="adv-icon">🏠</span><div><strong>Row-level filtering</strong> — filter data per user/tenant at the DB level without touching application code.</div></li>
-          <li><span class="adv-icon">💾</span><div><strong>No extra storage</strong> (regular views) — zero disk cost. The view is just a stored SQL string.</div></li>
-        </ul>
-      </div>
-      <div>
-        <h3 style="color:#be123c">❌ Disadvantages</h3>
-        <ul class="adv-list">
-          <li><span class="adv-icon">🐢</span><div><strong>No performance gain (regular view)</strong> — re-runs the query every time. A slow query in a view is still slow. Developers may not realize.</div></li>
-          <li><span class="adv-icon">🔐</span><div><strong>Limited updatability</strong> — views with JOINs, GROUP BY, DISTINCT, subqueries, or window functions are read-only. You can't INSERT/UPDATE through them.</div></li>
-          <li><span class="adv-icon">🕸️</span><div><strong>Nested view complexity</strong> — views built on views become impossible to debug. The query planner's output becomes unreadable. Performance is hard to predict.</div></li>
-          <li><span class="adv-icon">🔄</span><div><strong>Materialized view staleness</strong> — mat views need manual or scheduled REFRESH. Forgetting to refresh means stale data reaches users with no error.</div></li>
-          <li><span class="adv-icon">💾</span><div><strong>Materialized view storage cost</strong> — stores a full copy of the result. A mat view over 500M rows uses significant disk space + must be maintained on REFRESH.</div></li>
-          <li><span class="adv-icon">🔒</span><div><strong>Dependency trap</strong> — other views, functions, and apps depending on a view make it hard to alter. <code>DROP VIEW CASCADE</code> can silently destroy dependent objects.</div></li>
-          <li><span class="adv-icon">🧩</span><div><strong>Hidden complexity</strong> — a view named <code>orders</code> looks like a table but has completely different performance characteristics. New team members are often confused.</div></li>
-        </ul>
-      </div>
-    </div>
-
-    <div class="divider"></div>
-
-    <h3>When to use what</h3>
-    <div class="tbl-wrap">
-      <table>
-        <thead><tr><th>Use case</th><th>Use</th><th>Why</th></tr></thead>
-        <tbody>
-          <tr><td>Hide sensitive columns from a role</td><td><span class="badge badge-green">Regular View</span></td><td>GRANT SELECT on view, not table</td></tr>
-          <tr><td>Simplify a complex JOIN used in many places</td><td><span class="badge badge-green">Regular View</span></td><td>Single definition, no performance cost if base tables indexed</td></tr>
-          <tr><td>Monthly revenue aggregation report</td><td><span class="badge badge-purple">Materialized View</span></td><td>Expensive GROUP BY — pre-compute nightly</td></tr>
-          <tr><td>Real-time order status dashboard</td><td><span class="badge">Regular View</span></td><td>Data must always be current</td></tr>
-          <tr><td>Analytics dashboard (hourly refresh OK)</td><td><span class="badge badge-purple">Materialized View</span></td><td>Fast reads + indexable + stale by 1hr is fine</td></tr>
-          <tr><td>Multi-tenant row isolation</td><td><span class="badge badge-green">Regular View</span></td><td>WHERE tenant_id = current_setting() always runs live</td></tr>
-          <tr><td>Recommendation scores (batch computed)</td><td><span class="badge badge-purple">Materialized View</span></td><td>Heavy ML/aggregation — compute once, serve many</td></tr>
-        </tbody>
-      </table>
-    </div>
-
-    <div class="remember">
-      <span class="box-label">🧠 Golden rule</span>
-      <strong>Views = simplicity + security.</strong> &nbsp;<strong>Materialized Views = performance.</strong><br>
-      Use regular views for abstraction and access control. Use materialized views when query time matters more than data freshness. Never use views to "fix" a missing index — fix the index instead.
-    </div>
-
-  </div>
-</div>
-
-</div>
-<script>
-document.querySelectorAll('a[href^="#"]').forEach(a=>{
-  a.addEventListener('click',e=>{
-    e.preventDefault();
-    document.querySelector(a.getAttribute('href'))?.scrollIntoView({behavior:'smooth'});
-  });
-});
-</script>
-<nav class="side-nav" aria-label="Section navigation"></nav>
-<script src="floating-side-nav.js"></script>
-<script src="../global-theme.js"></script>
-</body></html>
+</body>
+</html>
