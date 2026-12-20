@@ -1,772 +1,806 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>PostgreSQL Interview — Indexes</title>
 <style>
-*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
-body{background:#f4f7fc;font-family:'Segoe UI',system-ui,sans-serif;color:#222}
-.container{width:90%;max-width:1400px;margin:40px auto;padding-bottom:60px}
-p{font-size:17px;line-height:1.8}
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: #f4f5fa; font-family: -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif; color: #1a1a1a; }
+  .container { width: 94%; max-width: 1120px; margin: 32px auto; --accent-dark:#1e3a8a; --accent:#2563eb; --accent-light:#3b82f6; --content-bg:#eff6ff; --heading:#1e3a8a; --shadow-rgb:37,99,235; }
 
-/* HEADER */
-.header{background:linear-gradient(135deg,#2563eb,#7c3aed);border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.15);padding:40px 48px 34px;margin-bottom:32px;color:#fff}
-.header-eye{font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;opacity:.7;margin-bottom:8px}
-.header h1{font-size:36px;font-weight:700;margin-bottom:10px;line-height:1.2}
-.header .tag{font-size:16px;opacity:.85;line-height:1.7;margin-bottom:26px}
-.toc{display:flex;flex-wrap:wrap;gap:8px}
-.toc a{text-decoration:none;font-size:13px;font-weight:600;padding:5px 14px;border-radius:20px;transition:opacity .2s}
-.toc a:hover{opacity:.7}
-.tc-red{background:rgba(239,68,68,.25);color:#fecaca;border:1px solid rgba(239,68,68,.4)}
-.tc-org{background:rgba(249,115,22,.2);color:#fed7aa;border:1px solid rgba(249,115,22,.35)}
+  .header { background: linear-gradient(120deg, var(--accent-dark), var(--accent-light)); border-radius: 16px; padding: 26px 30px; margin-bottom: 22px; box-shadow: 0 12px 28px rgba(var(--shadow-rgb),.28); position: relative; overflow: hidden; }
+  .header::after { content:''; position:absolute; top:-60px; right:-60px; width:200px; height:200px; border-radius:50%; background:rgba(255,255,255,.08); }
+  .header .tag { display:inline-block; background:rgba(255,255,255,.16); color:#fff; font-size:11px; font-weight:800; letter-spacing:.6px; padding:4px 12px; border-radius:20px; margin-bottom:10px; position:relative; }
+  .header h1 { color:#fff; font-size:28px; margin-bottom:6px; font-weight:800; letter-spacing:-.5px; position:relative; }
+  .header p { color:#dbe6ff; font-size:15px; margin-bottom:16px; max-width:780px; line-height:1.6; position:relative; }
+  .header p code { background:rgba(255,255,255,.15); padding:1px 6px; border-radius:4px; font-family:'Fira Code',Consolas,monospace; }
+  .toc { display:flex; flex-wrap:wrap; gap:8px; position:relative; }
+  .toc a { text-decoration:none; padding:6px 15px; border-radius:20px; font-size:13px; font-weight:700; transition:all .2s ease; cursor:pointer; background:rgba(255,255,255,.14); color:#fff; border:1px solid rgba(255,255,255,.28); }
+  .toc a:hover { background:#fff; color:var(--accent); transform:translateY(-1px); box-shadow:0 4px 10px rgba(0,0,0,.15); }
 
-/* CARD */
-.card{background:#fff;border-radius:16px;box-shadow:0 8px 25px rgba(0,0,0,.08);margin-bottom:28px;overflow:hidden}
-.card-title{background:#1e293b;color:#fff;font-size:24px;font-weight:700;padding:20px 30px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.card-body{padding:30px}
-.card-body p{color:#334155;font-size:17px;line-height:1.8;margin-bottom:14px}
-.card-body li{color:#475569;font-size:16px;line-height:1.9;margin-left:20px;margin-bottom:4px}
-.card-body h3{color:#1e40af;font-size:19px;font-weight:700;margin:24px 0 10px}
-.card-body h4{color:#7c3aed;font-size:16px;font-weight:700;margin:16px 0 8px}
+  .topic-dropdown { position:relative; margin-bottom:12px; display:inline-block; z-index:5; }
+  .topic-dropdown summary { list-style:none; cursor:pointer; display:inline-flex; align-items:center; gap:8px; background:rgba(255,255,255,.16); color:#fff; font-size:13px; font-weight:800; padding:7px 16px; border-radius:22px; border:1px solid rgba(255,255,255,.32); transition:background .2s ease; }
+  .topic-dropdown summary::-webkit-details-marker { display:none; }
+  .topic-dropdown summary:hover { background:rgba(255,255,255,.26); }
+  .topic-dropdown summary::after { content:'▾'; margin-left:2px; transition:transform .2s ease; font-size:11px; }
+  .topic-dropdown[open] summary::after { transform:rotate(180deg); }
+  .topic-menu { position:absolute; top:calc(100% + 8px); left:0; z-index:20; background:#fff; border-radius:12px; padding:8px; min-width:300px; box-shadow:0 14px 30px rgba(0,0,0,.22); display:flex; flex-direction:column; gap:2px; }
+  .topic-menu a { text-decoration:none; color:#1a1a1a; font-size:14px; font-weight:700; padding:8px 14px; border-radius:8px; display:flex; align-items:center; gap:9px; transition:background .15s ease; }
+  .topic-menu a:hover, .topic-menu a.current { background:var(--content-bg); color:var(--accent); }
+  .topic-menu .group-label { font-size:10.5px; font-weight:800; letter-spacing:.6px; color:#94a3b8; padding:6px 14px 2px; text-transform:uppercase; }
 
-/* TEXT BOXES */
-.short-answer,.diagram,.interview,.remember,.tip,.warning,.note{border-radius:10px;padding:18px 22px;margin:18px 0;font-size:15px;line-height:1.75;border-left:4px solid}
-.short-answer{background:#dcfce7;border-color:#16a34a;color:#15803d}
-.diagram{background:#eff6ff;border:2px dashed #3b82f6;color:#1d4ed8;border-radius:10px}
-.interview{background:#fff7ed;border-color:#f97316;color:#c2410c}
-.remember{background:#f0fdfa;border-color:#14b8a6;color:#0f766e}
-.tip{background:#fdf2f8;border-color:#ec4899;color:#9d174d}
-.warning{background:#fff1f2;border-color:#f43f5e;color:#be123c}
-.note{background:#eef2ff;border-color:#6366f1;color:#3730a3}
-.box-label{font-weight:700;font-size:11px;letter-spacing:.07em;text-transform:uppercase;margin-bottom:6px;display:block;opacity:.8}
+  .intro-summary { margin:0 0 10px; }
+  .intro-summary-title { font-size:19px; font-weight:800; margin-bottom:10px; display:flex; align-items:center; gap:8px; }
+  .summary-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .summary-item { display:flex; align-items:center; gap:12px; border-radius:12px; padding:10px 14px; cursor:pointer; transition:transform .15s ease; }
+  .summary-item:hover { transform:translateY(-2px); }
+  .summary-icon { flex-shrink:0; width:34px; height:34px; border-radius:9px; display:flex; align-items:center; justify-content:center; font-size:17px; background:rgba(255,255,255,.6); box-shadow:inset 0 0 0 1px rgba(255,255,255,.6); }
+  .summary-text { font-size:14px; line-height:1.5; font-weight:500; }
+  .summary-text strong { font-weight:800; margin-right:3px; }
+  .summary-text code { font-family:'Fira Code',Consolas,monospace; font-size:.88em; background:rgba(255,255,255,.6); padding:1px 6px; border-radius:5px; }
+  .summary-blue   { background:linear-gradient(135deg,#eff6ff,#dbeafe); color:#1e3a8a; } .summary-blue strong { color:#2563eb; }
+  .summary-pink   { background:linear-gradient(135deg,#fdf2f8,#fce7f3); color:#9d174d; } .summary-pink strong { color:#db2777; }
+  .summary-amber  { background:linear-gradient(135deg,#fffbeb,#fef3c7); color:#92400e; } .summary-amber strong { color:#d97706; }
+  .summary-green  { background:linear-gradient(135deg,#ecfdf5,#d1fae5); color:#065f46; } .summary-green strong { color:#059669; }
+  .summary-purple { background:linear-gradient(135deg,#f5f3ff,#ede9fe); color:#5b21b6; } .summary-purple strong { color:#7c3aed; }
+  .summary-teal   { background:linear-gradient(135deg,#f0fdfa,#ccfbf1); color:#115e59; } .summary-teal strong { color:#0d9488; }
+  @media (max-width:640px) { .summary-grid { grid-template-columns:1fr; } }
 
-/* BADGES */
-.badge{display:inline-block;background:#2563eb;color:#fff;font-size:12px;font-weight:700;padding:4px 12px;border-radius:20px;letter-spacing:.04em;white-space:nowrap}
-.badge-green{background:#16a34a}.badge-orange{background:#ea580c}.badge-purple{background:#7c3aed}
-.badge-red{background:#dc2626}.badge-teal{background:#0f766e}.badge-yellow{background:#ca8a04}
-.badge-pink{background:#db2777}.badge-indigo{background:#4f46e5}
+  .section-divider { margin:26px 0 12px; position:relative; }
+  .section-divider::before { content:''; position:absolute; top:50%; left:0; right:0; height:2px; background:linear-gradient(90deg,#2563eb,#3b82f6,#93c5fd); opacity:.22; }
+  .section-divider span { background:#f4f5fa; padding:0 16px 0 0; position:relative; font-size:20px; font-weight:800; display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  code.ti { font-family:'Fira Code',Consolas,monospace; font-size:.82em; background:rgba(var(--shadow-rgb),.1); color:var(--heading); padding:1px 8px; border-radius:6px; }
 
-/* TABLE */
-.tbl-wrap{overflow-x:auto;margin:18px 0}
-table{width:100%;border-collapse:collapse;font-size:14px}
-thead th{background:#2563eb;color:#fff;padding:11px 14px;text-align:left;font-weight:600;font-size:13px}
-thead th:first-child{border-radius:8px 0 0 0}thead th:last-child{border-radius:0 8px 0 0}
-tbody tr:nth-child(even){background:#f8fafc}
-tbody td{padding:10px 14px;border-bottom:1px solid #e2e8f0;color:#334155;vertical-align:top;font-size:13px}
-tbody tr:last-child td{border-bottom:none}
-code{font-family:'Cascadia Code','Fira Code',Consolas,monospace;font-size:12px;background:#f1f5f9;padding:1px 5px;border-radius:4px;color:#334155}
+  .card { border-radius:14px; margin-bottom:14px; overflow:hidden; box-shadow:0 8px 22px rgba(0,0,0,.07); border:1px solid rgba(0,0,0,.04); background:#fff; }
+  .card-title { color:#fff; font-size:17px; font-weight:700; padding:12px 22px; background:linear-gradient(120deg,var(--accent),var(--accent-light)); letter-spacing:-.2px; }
+  .card-content { padding:18px 22px 16px; background:var(--content-bg); }
+  .card-content > * + * { margin-top:12px; }
+  .card-content p { color:#333; font-size:15px; line-height:1.7; font-weight:500; }
+  .card-content h4 { font-size:15px; font-weight:800; color:var(--heading); margin-top:18px; }
+  .card-content ul { margin-left:22px; }
+  .card-content li { font-size:14.5px; line-height:1.7; color:#334155; font-weight:500; }
+  .card-content p code, .card-content li code, .card-content h4 code, td code, .short-answer code, .note code, .warning code, .remember code, th code, .interview code { font-family:'Fira Code',Consolas,monospace; font-size:.88em; background:rgba(var(--shadow-rgb),.1); color:var(--heading); padding:2px 6px; border-radius:5px; }
 
-/* CODE */
-.code-wrap{background:#0f172a;border-radius:10px;overflow:hidden;margin:16px 0}
-.code-bar{background:#1e293b;display:flex;align-items:center;justify-content:space-between;padding:9px 16px}
-.code-dots{display:flex;gap:6px}
-.code-dots span{width:11px;height:11px;border-radius:50%;display:block}
-.dot-r{background:#ef4444}.dot-y{background:#eab308}.dot-g{background:#22c55e}
-.code-filename{font-size:12px;color:#94a3b8;font-family:monospace}
-pre{padding:20px 22px;overflow-x:auto;font-size:12.5px;line-height:1.8;font-family:'Cascadia Code','Fira Code',Consolas,monospace;color:#e2e8f0}
-.kw{color:#c084fc;font-weight:600}.str{color:#86efac}.typ{color:#67e8f9}
-.fn{color:#fbbf24}.num{color:#fb923c}.cm{color:#64748b;font-style:italic}
-.hi{color:#f472b6;font-weight:600}
+  .short-answer { background:linear-gradient(160deg,#fff 0%,var(--content-bg) 100%); border:1px solid rgba(var(--shadow-rgb),.16); border-left:4px solid var(--accent); border-radius:12px; padding:12px 18px 14px; font-size:15.5px; line-height:1.65; font-weight:500; color:#293244; box-shadow:0 6px 16px rgba(var(--shadow-rgb),.09); }
+  .short-answer::before { content:"QUICK TAKE"; display:block; width:fit-content; font-size:10.5px; font-weight:800; letter-spacing:.9px; color:#fff; background:linear-gradient(120deg,var(--accent),var(--accent-light)); padding:3px 11px; border-radius:20px; margin-bottom:8px; }
+  .short-answer strong { color:var(--heading); }
 
-/* GRID 2 / 3 */
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:16px 0}
-.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:16px 0}
-@media(max-width:680px){.grid2,.grid3{grid-template-columns:1fr}}
+  .uses { display:flex; flex-wrap:wrap; gap:8px; }
+  .uses span { background:#fff; border:1px solid rgba(var(--shadow-rgb),.2); border-radius:20px; padding:6px 14px; font-size:14px; font-weight:700; color:var(--heading); box-shadow:0 3px 8px rgba(var(--shadow-rgb),.08); }
 
-/* CP BOXES */
-.cp-box{border-radius:12px;overflow:hidden;border:1.5px solid}
-.cp-ok{border-color:#16a34a}.cp-bad{border-color:#f43f5e}.cp-warn{border-color:#f97316}.cp-blue{border-color:#3b82f6}.cp-purple{border-color:#7c3aed}
-.cp-head{padding:10px 16px;font-size:13px;font-weight:700;display:flex;align-items:center;gap:8px}
-.cp-ok   .cp-head{background:#dcfce7;color:#15803d}
-.cp-bad  .cp-head{background:#fff1f2;color:#be123c}
-.cp-warn .cp-head{background:#fff7ed;color:#c2410c}
-.cp-blue .cp-head{background:#eff6ff;color:#1e40af}
-.cp-purple .cp-head{background:#f5f3ff;color:#5b21b6}
-.cp-body{padding:14px 16px;font-size:13px;line-height:1.7;background:#fff;color:#334155}
-.cp-body ul{margin-left:16px}.cp-body li{margin-bottom:3px;font-size:13px;color:#475569}
+  .duo { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  @media (max-width:640px) { .duo { grid-template-columns:1fr; } }
+  .duo-card { border-radius:12px; padding:12px 16px; display:flex; flex-direction:column; align-items:flex-start; gap:8px; }
+  .duo-card p { font-size:14px !important; font-weight:700 !important; margin:0; }
+  .duo-card.d1 { background:linear-gradient(135deg,#eff6ff,#dbeafe); border-left:5px solid #2563eb; }
+  .duo-card.d2 { background:linear-gradient(135deg,#f5f3ff,#ede9fe); border-left:5px solid #7c3aed; }
+  .duo-tag { font-size:10.5px; font-weight:800; letter-spacing:.9px; color:#fff; padding:3px 10px; border-radius:12px; }
+  .d1 .duo-tag { background:#2563eb; } .d2 .duo-tag { background:#7c3aed; }
 
-/* PRIORITY ROW */
-.pri-row{display:flex;align-items:flex-start;gap:14px;padding:14px 0;border-bottom:1px solid #f1f5f9}
-.pri-row:last-child{border-bottom:none}
-.pri-content strong{font-size:15px;color:#1e293b;display:block;margin-bottom:3px}
-.pri-content p{font-size:13px;color:#64748b;margin:0;line-height:1.6}
+  /* CODE WINDOW */
+  .code-block { --cb-bg:#1a2332; --cb-bar:#111a27; --cb-line:#2a374b; background:var(--cb-bg); border-radius:12px; overflow:hidden; box-shadow:0 10px 24px rgba(15,23,42,.28); border:1px solid #2a374b; }
+  .code-bar { background:var(--cb-bar); padding:8px 14px; display:flex; align-items:center; gap:6px; border-bottom:1px solid var(--cb-line); }
+  .code-bar .dot { width:10px; height:10px; border-radius:50%; }
+  .dot-red { background:#ff5f57; } .dot-yellow { background:#febc2e; } .dot-green { background:#28c840; }
+  .code-bar .filename { color:#9fb0c8; font-size:12px; margin-left:8px; font-family:'Fira Code',Consolas,monospace; }
+  .code-bar .lang { margin-left:auto; font-size:10.5px; font-weight:800; letter-spacing:.5px; color:#93c5fd; background:rgba(59,130,246,.16); padding:2px 9px; border-radius:10px; font-family:-apple-system,'Segoe UI',sans-serif; }
+  .code-bar .copy { font-size:11px; font-weight:700; color:#cbd5e1; background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.14); border-radius:8px; padding:3px 10px; cursor:pointer; margin-left:8px; font-family:-apple-system,'Segoe UI',sans-serif; transition:background .15s ease; }
+  .code-bar .copy:hover { background:rgba(255,255,255,.18); }
+  .code-bar .copy.done { color:#86efac; border-color:#86efac; }
+  .code-block pre { padding:12px 0; overflow-x:auto; counter-reset:ln; }
+  .code-block code { color:#d4d4d4; font-size:13px; font-family:'Fira Code',Consolas,monospace; line-height:1.6; white-space:pre; display:block; width:max-content; min-width:100%; background:none; padding:0; font-weight:400; }
+  .code-block .l { display:block; padding:0 18px 0 0; border-left:3px solid transparent; }
+  .code-block .l::before { counter-increment:ln; content:counter(ln); display:inline-block; width:38px; margin-right:14px; text-align:right; color:#4b5b73; user-select:none; }
+  .code-block .l.hl { background:rgba(59,130,246,.18); border-left-color:#60a5fa; }
+  .code-block .l.hl::before { color:#93c5fd; }
+  .kw { color:#c792ea; font-weight:600; } .str { color:#c3e88d; } .fn { color:#82aaff; } .type { color:#f07178; } .attr { color:#ffcb6b; } .cmt { color:#7a8aa3; font-style:italic; } .num { color:#f78c6c; }
 
-/* RESULT BOX */
-.result-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
-.result-box{background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;overflow:hidden}
-.rb-head{background:#1e293b;color:#fff;font-size:11px;font-weight:700;padding:6px 10px;letter-spacing:.05em;text-transform:uppercase}
-.result-box table{font-size:12px}
-.result-box thead th{background:#334155;font-size:11px;padding:6px 10px;border-radius:0;color:#fff}
-.result-box tbody td{padding:5px 10px;font-size:12px;border-bottom:1px solid #e2e8f0;color:#334155}
-.result-box tbody tr:last-child td{border-bottom:none}
-.cell-hi{background:#dcfce7;color:#15803d;font-weight:600}
-.cell-bad{background:#fee2e2;color:#b91c1c}
-.cell-warn{background:#fef9c3;color:#92400e}
-.cell-null{color:#94a3b8;font-style:italic}
+  /* SHORT SNIPPETS (1-3 lines): inline chips */
+  .ic1 { display:inline-block; background:#1a2332; color:#d4d4d4; font-family:'Fira Code',Consolas,monospace; font-size:13px; font-weight:400; line-height:1.5; padding:3px 11px; border-radius:7px; border:1px solid #2a374b; white-space:pre; max-width:100%; overflow-x:auto; vertical-align:middle; }
+  .mini { display:flex; flex-direction:column; align-items:flex-start; gap:5px; }
 
-/* DIVIDER */
-.divider{border:none;border-top:2px dashed #e2e8f0;margin:28px 0}
+  /* FLOW DIAGRAMS */
+  .flow { background:#1a2332; border-radius:12px; padding:14px 18px; border:1px solid #2a374b; box-shadow:0 10px 24px rgba(15,23,42,.22); display:flex; flex-direction:column; gap:12px; }
+  .flow-row { display:flex; align-items:stretch; gap:8px; flex-wrap:wrap; }
+  .flow-label { width:100%; font-size:11px; font-weight:800; letter-spacing:.8px; text-transform:uppercase; color:#7dd3fc; }
+  .step { flex:1 1 110px; border-radius:10px; padding:9px 12px; font-size:13px; font-weight:700; line-height:1.4; text-align:center; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; }
+  .step .n { font-size:10px; font-weight:800; letter-spacing:.7px; opacity:.75; }
+  .step code { font-family:'Fira Code',Consolas,monospace; font-size:.92em; background:rgba(255,255,255,.7); padding:1px 6px; border-radius:5px; }
+  .arrow { color:#7dd3fc; font-size:20px; font-weight:800; align-self:center; }
+  .c-src  { background:#dbeafe; color:#1e3a8a; }
+  .c-proc { background:#ede9fe; color:#5b21b6; }
+  .c-dst  { background:#d1fae5; color:#065f46; }
+  .c-warn { background:#fef3c7; color:#92400e; }
+  .c-bad  { background:#ffe4e6; color:#9f1239; }
 
-/* INDEX TYPE PILL */
-.idx-pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;padding:4px 12px;border-radius:20px;border:1.5px solid}
-.idx-ok  {background:#dcfce7;color:#15803d;border-color:#16a34a}
-.idx-warn{background:#fff7ed;color:#c2410c;border-color:#f97316}
-.idx-bad {background:#fff1f2;color:#be123c;border-color:#f43f5e}
+  /* CALLOUTS */
+  .note, .warning, .remember { border-radius:11px; padding:10px 16px; font-size:14.5px; line-height:1.65; font-weight:600; box-shadow:inset 0 0 0 1px rgba(255,255,255,.5); }
+  .note { background:linear-gradient(135deg,#e0e7ff,#c7d2fe); color:#3730a3; }
+  .warning { background:linear-gradient(135deg,#ffe4e6,#fecdd3); color:#9f1239; }
+  .remember { background:linear-gradient(135deg,#d1fae5,#a7f3d0); color:#065f46; }
+  .interview { background:linear-gradient(135deg,#fffbeb,#fde68a); color:#78350f; border-radius:11px; padding:12px 18px; font-size:14.5px; line-height:1.7; font-weight:600; border-left:5px solid #f59e0b; }
+  .interview::before { content:"🎤 INTERVIEW ANSWER"; display:block; font-size:10.5px; font-weight:800; letter-spacing:.9px; color:#b45309; margin-bottom:5px; }
+  .interview code { background:rgba(255,255,255,.7) !important; color:#78350f !important; }
 
-/* BTREE SVG WRAPPER */
-.btree-wrap{background:#0f172a;border-radius:14px;padding:28px 16px;margin:20px 0;overflow-x:auto}
+  /* TABLES */
+  .table-scroll { overflow-x:auto; }
+  table { width:100%; border-collapse:separate; border-spacing:0 5px; }
+  table th { background:linear-gradient(120deg,#2563eb,#7c3aed,#ec4899); color:#fff; font-size:12px; font-weight:800; letter-spacing:.7px; text-transform:uppercase; padding:9px 14px; text-align:left; }
+  table th:first-child { border-radius:10px 0 0 10px; } table th:last-child { border-radius:0 10px 10px 0; }
+  table th code { background:rgba(255,255,255,.2) !important; color:#fff !important; text-transform:none; }
+  table td { padding:8px 14px; font-size:14px; font-weight:600; color:#334155; vertical-align:middle; }
+  table td:first-child { border-radius:10px 0 0 10px; border-left:6px solid var(--rc); font-weight:800; color:var(--rd); }
+  table td:last-child { border-radius:0 10px 10px 0; }
+  table tr { --rc:#2563eb; --rb:#eff6ff; --rd:#1e3a8a; }
+  table tr:nth-child(6n+3) { --rc:#db2777; --rb:#fdf2f8; --rd:#9d174d; }
+  table tr:nth-child(6n+4) { --rc:#d97706; --rb:#fffbeb; --rd:#92400e; }
+  table tr:nth-child(6n+5) { --rc:#059669; --rb:#ecfdf5; --rd:#065f46; }
+  table tr:nth-child(6n+6) { --rc:#7c3aed; --rb:#f5f3ff; --rd:#5b21b6; }
+  table tr:nth-child(6n+7) { --rc:#0d9488; --rb:#f0fdfa; --rd:#115e59; }
+  table tr:not(:first-child) td { background:var(--rb); box-shadow:0 2px 6px rgba(0,0,0,.05); }
+  table td code { background:#fff; color:var(--rd); border:1px solid var(--rc); padding:1px 7px; border-radius:6px; font-weight:700; }
 
-/* STEP FLOW */
-.step-flow{display:flex;flex-direction:column;gap:0}
-.step-item{display:flex;gap:16px;align-items:flex-start}
-.step-spine{display:flex;flex-direction:column;align-items:center;width:36px;flex-shrink:0}
-.step-dot{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex-shrink:0}
-.step-line{width:2px;flex:1;min-height:14px;background:#cbd5e1;margin:3px 0}
-.step-content{flex:1;padding-bottom:20px}
-.step-title{font-size:14px;font-weight:700;margin-bottom:6px}
-.step-desc{font-size:13px;color:#64748b;line-height:1.65}
-
-/* WHEN TO / NOT TO GRID */
-.when-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin:16px 0}
-@media(max-width:680px){.when-grid{grid-template-columns:1fr}}
-.when-box{border-radius:12px;padding:20px;border:2px solid}
-.when-yes{background:#f0fdf4;border-color:#16a34a}
-.when-no {background:#fff1f2;border-color:#f43f5e}
-.when-title{font-size:15px;font-weight:700;margin-bottom:14px;display:flex;align-items:center;gap:8px}
-.when-yes .when-title{color:#15803d}
-.when-no  .when-title{color:#be123c}
-.when-list{list-style:none}
-.when-list li{display:flex;align-items:flex-start;gap:8px;font-size:13px;line-height:1.6;padding:6px 0;border-bottom:1px solid rgba(0,0,0,.06);color:#334155}
-.when-list li:last-child{border-bottom:none}
-.when-list .ic{font-size:15px;flex-shrink:0;margin-top:1px}
+  .ic1.blk { padding:8px 14px; line-height:1.6; }
+  .star { color:#fde68a; font-size:13px; margin-left:6px; }
+  .step.sm { flex:0 0 44px; padding:8px 0; }
+  /* good / bad cards */
+  .gb { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  @media (max-width:700px) { .gb { grid-template-columns:1fr; } }
+  .gb-card { border-radius:12px; padding:12px 16px 14px; display:flex; flex-direction:column; align-items:flex-start; gap:9px; box-shadow:0 4px 12px rgba(0,0,0,.05); }
+  .gb-card.bad  { background:linear-gradient(135deg,#fff1f2,#ffe4e6); border:1px solid #fecdd3; border-left:5px solid #f43f5e; }
+  .gb-card.good { background:linear-gradient(135deg,#ecfdf5,#d1fae5); border:1px solid #a7f3d0; border-left:5px solid #10b981; }
+  .gb-card.bad p, .gb-card.bad li { color:#9f1239; } .gb-card.good p, .gb-card.good li { color:#065f46; }
+  .gb-card p { font-size:14.5px !important; font-weight:600 !important; margin:0; }
+  .gb-card ul { margin:0 0 0 20px !important; } .gb-card li { font-size:14.5px; font-weight:600; line-height:1.7; }
+  .gb-tag { font-size:10.5px; font-weight:800; letter-spacing:.9px; padding:3px 10px; border-radius:12px; color:#fff; }
+  .gb-card.bad .gb-tag { background:#f43f5e; } .gb-card.good .gb-tag { background:#10b981; }
+  .yn { font-weight:800; padding:2px 10px; border-radius:10px; font-size:13px; }
+  .yn.y { background:#d1fae5; color:#065f46; } .yn.n { background:#ffe4e6; color:#9f1239; }
+  /* interview questions */
+  .qlist { list-style:none; margin:0 !important; display:grid; grid-template-columns:1fr 1fr; gap:8px; counter-reset:q; }
+  @media (max-width:760px) { .qlist { grid-template-columns:1fr; } }
+  .qlist li { counter-increment:q; display:flex; gap:12px; align-items:center; background:#fff; border:1px solid rgba(var(--shadow-rgb),.15); border-left:5px solid var(--accent); border-radius:11px; padding:9px 14px; font-size:14.5px; font-weight:600; color:#293244; box-shadow:0 3px 8px rgba(var(--shadow-rgb),.06); }
+  .qlist li::before { content:counter(q); flex-shrink:0; width:26px; height:26px; border-radius:50%; background:linear-gradient(120deg,var(--accent),var(--accent-light)); color:#fff; font-weight:800; font-size:13px; display:flex; align-items:center; justify-content:center; }
+  /* practice */
+  .ex-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; font-size:16px; color:var(--heading); }
+  .ex-count { font-size:12px; font-weight:800; color:#fff; background:linear-gradient(120deg,var(--accent),var(--accent-light)); padding:4px 12px; border-radius:14px; }
+  .exlist { display:flex; flex-direction:column; gap:8px; }
+  .ex-item { background:#fff; border:1px solid rgba(var(--shadow-rgb),.15); border-radius:12px; padding:10px 14px; box-shadow:0 3px 8px rgba(var(--shadow-rgb),.06); }
+  .ex-q { display:flex; align-items:center; gap:12px; font-size:14.5px; font-weight:700; color:#293244; flex-wrap:wrap; }
+  .ex-q > span:nth-child(2) { flex:1; min-width:200px; }
+  .ex-n { width:26px; height:26px; border-radius:50%; background:linear-gradient(120deg,#7c3aed,#a78bfa); color:#fff; font-weight:800; font-size:13px; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+  .ex-btn { cursor:pointer; font-weight:800; font-size:12px; color:var(--accent); background:#fff; border:1.5px solid var(--accent); border-radius:16px; padding:5px 14px; font-family:inherit; transition:all .15s ease; }
+  .ex-btn:hover { background:var(--accent); color:#fff; }
+  .ex-a { display:none; margin-top:10px; }
+  .ex-a.show { display:block; }
+  .interview::before { content:var(--lbl, "🎤 INTERVIEW ANSWER"); }
+  .wl { list-style:none; margin:0 !important; display:flex; flex-direction:column; gap:8px; }
+  .wl li { display:flex; gap:10px; align-items:flex-start; font-size:14px !important; line-height:1.6; font-weight:600; }
+  .wl .ic { flex-shrink:0; width:30px; height:30px; border-radius:9px; background:rgba(255,255,255,.75); display:flex; align-items:center; justify-content:center; font-size:15px; box-shadow:inset 0 0 0 1px rgba(255,255,255,.6); }
+  .gb-card.good .wl li code { background:rgba(255,255,255,.75); color:#065f46; padding:1px 6px; border-radius:5px; font-family:'Fira Code',Consolas,monospace; font-size:.88em; }
+  .gb-card.bad .wl li code, .gb-card.bad p code { background:rgba(255,255,255,.75); color:#9f1239; padding:1px 6px; border-radius:5px; font-family:'Fira Code',Consolas,monospace; font-size:.88em; }
+  .yn.w { background:#fef3c7; color:#92400e; }
+  .gb4 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  @media (max-width:760px) { .gb4 { grid-template-columns:1fr; } }
+  .steps4 { margin:0 0 0 22px !important; } .steps4 li { font-size:14px; font-weight:600; line-height:1.7; color:#9f1239; }
+  .steps4 code { background:rgba(255,255,255,.75); padding:1px 6px; border-radius:5px; font-family:'Fira Code',Consolas,monospace; font-size:.88em; }
 </style>
-<link rel="stylesheet" href="floating-side-nav.css">
 </head>
 <body>
 <div class="container">
 
-<!-- ══ HEADER ══════════════════════════════════════════ -->
-<div class="header">
-  <div class="header-eye">SQL Performance — Indexes</div>
-  <h1>19. SQL Indexes — Complete Guide</h1>
-  <p class="tag">What indexes are, how B-Tree works internally, every index type, when to use them, when NOT to use them, and real SQL examples.</p>
-  <nav class="toc">
-    <a href="#what"    class="tc-red">🔴 What is an Index?</a>
-    <a href="#btree"   class="tc-red">🔴 B-Tree Flow</a>
-    <a href="#types"   class="tc-org">🟡 Index Types</a>
-    <a href="#when"    class="tc-red">🔴 When to Use</a>
-    <a href="#whennot" class="tc-red">🔴 When NOT to Use</a>
-    <a href="#howto"   class="tc-org">🟡 How to Create</a>
-    <a href="#hownot"  class="tc-org">🟡 How NOT to Use</a>
-    <a href="#cheat"   class="tc-org">🟡 Cheat Sheet</a>
-  </nav>
-</div>
+  <div class="header">
+    <span class="tag">POSTGRESQL · INTERVIEW NOTES</span>
+    <h1>🐘 PostgreSQL Indexes</h1>
+    <p>What indexes are and why they matter, the five index types, unique, composite and partial indexes, checking usage with <code>EXPLAIN</code>, trade-offs, real-world examples, interview questions and practice exercises.</p>
 
-<!-- ══ WHAT IS AN INDEX ════════════════════════════════ -->
-<div class="card" id="what">
-  <div class="card-title">📖 What is an Index?</div>
-  <div class="card-body">
-    <p>An index is a <strong>separate data structure</strong> that the database maintains alongside a table. It stores a sorted copy of one or more columns and a pointer back to the original row — so the database can find rows without scanning the entire table.</p>
-
-    <div class="short-answer">
-      <span class="box-label">✅ Real-world analogy</span>
-      A database table without an index is like a book with no table of contents. To find "normalization", you read every page. An index is the table of contents — jump straight to page 94.
-    </div>
-
-    <div class="grid2">
-      <div class="cp-box cp-bad">
-        <div class="cp-head">🐢 Without index — Full Table Scan</div>
-        <div class="cp-body">
-          SQL reads <strong>every single row</strong> from disk, one by one, and checks if it matches the WHERE clause.<br><br>
-          <code>SELECT * FROM users WHERE email = 'aman@x.com'</code><br><br>
-          → Scans 1,000,000 rows to find 1 match.<br>
-          → Time: O(n) — grows with table size.<br>
-          → Called <strong>Full Table Scan</strong> (Seq Scan in PostgreSQL).
+    <details class="topic-dropdown">
+      <summary>📁 MERN / JS Topics</summary>
+      <div class="topic-menu">
+        <span class="group-label">PostgreSQL</span>
+        <a class="current" href="interview-postgres-indexes.html">🐘 PostgreSQL Indexes</a>
+        <a href="postgresql-data-types.html">🐘 PostgreSQL Data Types &amp; Tables</a>
+        <a href="postgresql-specific-types.html">🐘 PostgreSQL-Specific Types</a>
+        <span class="group-label">Node.js</span>
+        <a href="interview-node-event-loop.html">🔄 Event Loop, libuv &amp; Concurrency</a>
+        <a href="interview-node-execution-order.html">⏱️ Execution Order: nextTick &amp; Microtasks</a>
+        <a href="interview-node-fs-esm.html">📂 ES Modules &amp; File Handling</a>
+        <a href="interview-node-streams.html">🌊 Streams, pipe() &amp; Transform</a>
+        <a href="interview-node-events-buffer-inspect.html">📣 EventEmitter, Buffer &amp; util.inspect()</a>
+        <a href="interview-node-process.html">🧵 Worker Threads, child_process &amp; Cluster</a>
+        <a href="interview-node-setup.html">🛠️ TypeScript + Express + MongoDB Setup</a>
+        <a href="interview-express.html">🚂 Express.js Top Interview Questions</a>
+        <span class="group-label">Next.js</span>
+        <a href="interview-nextjs-components.html">🧩 Server vs Client Components</a>
+        <a href="interview-nextjs-routing.html">🧱 Advanced Routing (App Router)</a>
+        <a href="interview-nextjs-config.html">🔐 Config, Env Vars &amp; Secrets</a>
+        <a href="interview-nextjs-structure.html">🗂️ Project Structure</a>
+        <a href="interview-nextjs-seo-images.html">🔍 SEO, Image &amp; Font Optimization</a>
+        <a href="interview-nextjs-build-deploy.html">🚀 Production Build &amp; Deployment</a>
+        <span class="group-label">React / JavaScript</span>
+        <a href="interview-js-async.html">⏳ Callbacks, Promises &amp; async/await</a>
+        <a href="react-interview-challenges.html">⚛️ React Interview Challenges</a>
+        <a href="interview-set2.html">🎙️ Interview Set 2 (4–5 yrs)</a>
+        <a href="interview-set-basic.html">🎙️ Interview — Basic/Medium (60 min)</a>
+        <a href="interview-forms.html">📝 React Forms Deep Dive</a>
+        <a href="interview-routing.html">🧭 React Router Interview</a>
+        <span class="group-label">MongoDB</span>
+        <a href="mongodb-notes.html">🍃 MongoDB &amp; Mongoose Notes</a>
+        <a href="mongodb-query-syntax.html">🧭 Query Operator Syntax</a>
         </div>
-      </div>
-      <div class="cp-box cp-ok">
-        <div class="cp-head">⚡ With index — Index Seek</div>
-        <div class="cp-body">
-          SQL jumps directly to the matching rows using the sorted index structure.<br><br>
-          <code>SELECT * FROM users WHERE email = 'aman@x.com'</code><br><br>
-          → Traverses ~20 B-Tree nodes to find 1 match.<br>
-          → Time: O(log n) — barely grows with table size.<br>
-          → Called <strong>Index Seek</strong> or <strong>Index Scan</strong>.
-        </div>
-      </div>
-    </div>
+    </details>
 
-    <div class="remember">
-      <span class="box-label">🧠 The tradeoff</span>
-      Indexes <strong>speed up reads</strong> (SELECT, WHERE, JOIN, ORDER BY) but <strong>slow down writes</strong> (INSERT, UPDATE, DELETE) because the index must be updated every time the table changes. Storage also increases. This tradeoff is the core of index design.
-    </div>
-  </div>
-</div>
-
-<!-- ══ BTREE FLOW ══════════════════════════════════════ -->
-<div class="card" id="btree">
-  <div class="card-title">🌳 B-Tree Index — How it works internally</div>
-  <div class="card-body">
-    <p>The <strong>B-Tree (Balanced Tree)</strong> is the default index type in PostgreSQL, MySQL, SQL Server, and Oracle. Understanding it explains why indexes work the way they do.</p>
-
-    <h3>B-Tree Structure</h3>
-    <p>A B-Tree has three levels: <strong>Root</strong> (1 node at top), <strong>Branch nodes</strong> (internal navigation nodes), and <strong>Leaf nodes</strong> (actual sorted data + row pointers). All leaf nodes are at the same depth — that's what "balanced" means.</p>
-
-    <!-- B-TREE SVG -->
-    <div class="btree-wrap">
-      <svg width="100%" viewBox="0 0 860 420" xmlns="http://www.w3.org/2000/svg" style="min-width:520px;display:block">
-        <!-- LABELS -->
-        <text x="16" y="72"  font-size="11" fill="#64748b" font-family="Segoe UI" font-weight="600">ROOT</text>
-        <text x="16" y="192" font-size="11" fill="#64748b" font-family="Segoe UI" font-weight="600">BRANCH</text>
-        <text x="16" y="342" font-size="11" fill="#64748b" font-family="Segoe UI" font-weight="600">LEAF</text>
-
-        <!-- ROOT NODE -->
-        <rect x="330" y="30" width="200" height="52" rx="10" fill="#1e40af" stroke="#3b82f6" stroke-width="2"/>
-        <text x="430" y="51" font-size="13" fill="#fff" text-anchor="middle" font-family="Segoe UI" font-weight="700">Root Node</text>
-        <text x="430" y="70" font-size="12" fill="#93c5fd" text-anchor="middle" font-family="monospace">[ 25 | 50 | 75 ]</text>
-
-        <!-- ROOT → BRANCH LINES -->
-        <line x1="355" y1="82" x2="155" y2="148" stroke="#3b82f6" stroke-width="1.5" stroke-dasharray="4,3"/>
-        <line x1="400" y1="82" x2="310" y2="148" stroke="#3b82f6" stroke-width="1.5" stroke-dasharray="4,3"/>
-        <line x1="460" y1="82" x2="550" y2="148" stroke="#3b82f6" stroke-width="1.5" stroke-dasharray="4,3"/>
-        <line x1="505" y1="82" x2="700" y2="148" stroke="#3b82f6" stroke-width="1.5" stroke-dasharray="4,3"/>
-
-        <!-- BRANCH NODES -->
-        <rect x="80"  y="148" width="148" height="48" rx="8" fill="#1e3a6e" stroke="#3b82f6" stroke-width="1.5"/>
-        <text x="154" y="167" font-size="11" fill="#93c5fd" text-anchor="middle" font-family="Segoe UI" font-weight="600">Branch</text>
-        <text x="154" y="184" font-size="11" fill="#bfdbfe" text-anchor="middle" font-family="monospace">[ 10 | 18 ]</text>
-
-        <rect x="236" y="148" width="148" height="48" rx="8" fill="#1e3a6e" stroke="#3b82f6" stroke-width="1.5"/>
-        <text x="310" y="167" font-size="11" fill="#93c5fd" text-anchor="middle" font-family="Segoe UI" font-weight="600">Branch</text>
-        <text x="310" y="184" font-size="11" fill="#bfdbfe" text-anchor="middle" font-family="monospace">[ 30 | 40 ]</text>
-
-        <rect x="476" y="148" width="148" height="48" rx="8" fill="#1e3a6e" stroke="#3b82f6" stroke-width="1.5"/>
-        <text x="550" y="167" font-size="11" fill="#93c5fd" text-anchor="middle" font-family="Segoe UI" font-weight="600">Branch</text>
-        <text x="550" y="184" font-size="11" fill="#bfdbfe" text-anchor="middle" font-family="monospace">[ 55 | 65 ]</text>
-
-        <rect x="626" y="148" width="148" height="48" rx="8" fill="#1e3a6e" stroke="#3b82f6" stroke-width="1.5"/>
-        <text x="700" y="167" font-size="11" fill="#93c5fd" text-anchor="middle" font-family="Segoe UI" font-weight="600">Branch</text>
-        <text x="700" y="184" font-size="11" fill="#bfdbfe" text-anchor="middle" font-family="monospace">[ 78 | 90 ]</text>
-
-        <!-- BRANCH → LEAF LINES -->
-        <line x1="120" y1="196" x2="62"  y2="300" stroke="#7c3aed" stroke-width="1.5" stroke-dasharray="4,3"/>
-        <line x1="154" y1="196" x2="168" y2="300" stroke="#7c3aed" stroke-width="1.5" stroke-dasharray="4,3"/>
-        <line x1="189" y1="196" x2="272" y2="300" stroke="#7c3aed" stroke-width="1.5" stroke-dasharray="4,3"/>
-
-        <line x1="276" y1="196" x2="374" y2="300" stroke="#7c3aed" stroke-width="1.5" stroke-dasharray="4,3"/>
-        <line x1="310" y1="196" x2="476" y2="300" stroke="#7c3aed" stroke-width="1.5" stroke-dasharray="4,3"/>
-        <line x1="362" y1="196" x2="576" y2="300" stroke="#7c3aed" stroke-width="1.5" stroke-dasharray="4,3"/>
-
-        <!-- LEAF NODES -->
-        <!-- Leaf 1 -->
-        <rect x="14"  y="300" width="108" height="68" rx="8" fill="#14532d" stroke="#16a34a" stroke-width="1.5"/>
-        <text x="68"  y="318" font-size="10" fill="#86efac" text-anchor="middle" font-family="Segoe UI" font-weight="700">Leaf</text>
-        <text x="68"  y="333" font-size="10" fill="#dcfce7" text-anchor="middle" font-family="monospace">5 → row#12</text>
-        <text x="68"  y="347" font-size="10" fill="#dcfce7" text-anchor="middle" font-family="monospace">10 → row#4</text>
-        <text x="68"  y="361" font-size="10" fill="#dcfce7" text-anchor="middle" font-family="monospace">18 → row#31</text>
-
-        <!-- Leaf 2 -->
-        <rect x="122" y="300" width="108" height="68" rx="8" fill="#14532d" stroke="#16a34a" stroke-width="1.5"/>
-        <text x="176" y="318" font-size="10" fill="#86efac" text-anchor="middle" font-family="Segoe UI" font-weight="700">Leaf</text>
-        <text x="176" y="333" font-size="10" fill="#dcfce7" text-anchor="middle" font-family="monospace">21 → row#7</text>
-        <text x="176" y="347" font-size="10" fill="#dcfce7" text-anchor="middle" font-family="monospace">23 → row#19</text>
-        <text x="176" y="361" font-size="10" fill="#dcfce7" text-anchor="middle" font-family="monospace">24 → row#55</text>
-
-        <!-- Leaf 3 -->
-        <rect x="230" y="300" width="108" height="68" rx="8" fill="#14532d" stroke="#16a34a" stroke-width="1.5"/>
-        <text x="284" y="318" font-size="10" fill="#86efac" text-anchor="middle" font-family="Segoe UI" font-weight="700">Leaf</text>
-        <text x="284" y="333" font-size="10" fill="#dcfce7" text-anchor="middle" font-family="monospace">26 → row#2</text>
-        <text x="284" y="347" font-size="10" fill="#dcfce7" text-anchor="middle" font-family="monospace">28 → row#44</text>
-        <text x="284" y="361" font-size="10" fill="#dcfce7" text-anchor="middle" font-family="monospace">24 → row#9</text>
-
-        <!-- Leaf 4 — HIGHLIGHTED (search target) -->
-        <rect x="338" y="300" width="118" height="68" rx="8" fill="#1e3a6e" stroke="#f59e0b" stroke-width="2.5"/>
-        <text x="397" y="318" font-size="10" fill="#fde68a" text-anchor="middle" font-family="Segoe UI" font-weight="700">Leaf ← FOUND</text>
-        <text x="397" y="333" font-size="10" fill="#fef3c7" text-anchor="middle" font-family="monospace">32 → row#8</text>
-        <text x="397" y="347" font-size="10" fill="#fbbf24" text-anchor="middle" font-family="monospace" font-weight="700">35 → row#16 ✓</text>
-        <text x="397" y="361" font-size="10" fill="#fef3c7" text-anchor="middle" font-family="monospace">38 → row#3</text>
-
-        <!-- Leaf 5 -->
-        <rect x="462" y="300" width="108" height="68" rx="8" fill="#14532d" stroke="#16a34a" stroke-width="1.5"/>
-        <text x="516" y="318" font-size="10" fill="#86efac" text-anchor="middle" font-family="Segoe UI" font-weight="700">Leaf</text>
-        <text x="516" y="333" font-size="10" fill="#dcfce7" text-anchor="middle" font-family="monospace">42 → row#22</text>
-        <text x="516" y="347" font-size="10" fill="#dcfce7" text-anchor="middle" font-family="monospace">46 → row#11</text>
-        <text x="516" y="361" font-size="10" fill="#dcfce7" text-anchor="middle" font-family="monospace">48 → row#37</text>
-
-        <!-- Leaf 6 -->
-        <rect x="570" y="300" width="108" height="68" rx="8" fill="#14532d" stroke="#16a34a" stroke-width="1.5"/>
-        <text x="624" y="318" font-size="10" fill="#86efac" text-anchor="middle" font-family="Segoe UI" font-weight="700">Leaf</text>
-        <text x="624" y="333" font-size="10" fill="#dcfce7" text-anchor="middle" font-family="monospace">52 → row#6</text>
-        <text x="624" y="347" font-size="10" fill="#dcfce7" text-anchor="middle" font-family="monospace">58 → row#28</text>
-        <text x="624" y="361" font-size="10" fill="#dcfce7" text-anchor="middle" font-family="monospace">63 → row#51</text>
-
-        <!-- Leaf 7 -->
-        <rect x="678" y="300" width="108" height="68" rx="8" fill="#14532d" stroke="#16a34a" stroke-width="1.5"/>
-        <text x="732" y="318" font-size="10" fill="#86efac" text-anchor="middle" font-family="Segoe UI" font-weight="700">Leaf</text>
-        <text x="732" y="333" font-size="10" fill="#dcfce7" text-anchor="middle" font-family="monospace">76 → row#14</text>
-        <text x="732" y="347" font-size="10" fill="#dcfce7" text-anchor="middle" font-family="monospace">82 → row#33</text>
-        <text x="732" y="361" font-size="10" fill="#dcfce7" text-anchor="middle" font-family="monospace">95 → row#42</text>
-
-        <!-- SEARCH PATH HIGHLIGHT -->
-        <text x="430" y="100" font-size="11" fill="#fbbf24" text-anchor="middle" font-family="Segoe UI" font-weight="700">🔍 Search: WHERE id = 35</text>
-        <!-- Arrow on search path -->
-        <path d="M430,102 L388,148" stroke="#fbbf24" stroke-width="2" stroke-dasharray="0" marker-end="url(#arr)" fill="none"/>
-        <path d="M358,196 L395,300" stroke="#fbbf24" stroke-width="2" fill="none"/>
-        <defs>
-          <marker id="arr" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto">
-            <path d="M0,0 L8,4 L0,8 Z" fill="#fbbf24"/>
-          </marker>
-        </defs>
-
-        <!-- Leaf linked list arrows -->
-        <text x="430" y="395" font-size="11" fill="#64748b" text-anchor="middle" font-family="Segoe UI">← Leaf nodes are linked in sorted order (range scans use this) →</text>
-        <line x1="122" y1="368" x2="230" y2="368" stroke="#4ade80" stroke-width="1" marker-end="url(#garr)"/>
-        <line x1="338" y1="368" x2="340" y2="368" stroke="#4ade80" stroke-width="1"/>
-        <line x1="230" y1="368" x2="338" y2="368" stroke="#4ade80" stroke-width="1" marker-end="url(#garr)"/>
-        <line x1="456" y1="368" x2="462" y2="368" stroke="#4ade80" stroke-width="1" marker-end="url(#garr)"/>
-        <line x1="570" y1="368" x2="576" y2="368" stroke="#4ade80" stroke-width="1" marker-end="url(#garr)"/>
-        <defs>
-          <marker id="garr" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto">
-            <path d="M0,0 L6,3 L0,6 Z" fill="#4ade80"/>
-          </marker>
-        </defs>
-      </svg>
-    </div>
-
-    <h3>Step-by-step search flow — <code>WHERE id = 35</code></h3>
-    <div class="step-flow">
-      <div class="step-item">
-        <div class="step-spine">
-          <div class="step-dot" style="background:#1e40af;color:#fff;">1</div>
-          <div class="step-line"></div>
-        </div>
-        <div class="step-content">
-          <div class="step-title" style="color:#1e40af;">Start at Root Node</div>
-          <div class="step-desc">Root contains <code>[25 | 50 | 75]</code>. We're looking for 35. Since 25 &lt; 35 &lt; 50, go to the second branch (between 25 and 50). One comparison, one pointer jump.</div>
-        </div>
-      </div>
-      <div class="step-item">
-        <div class="step-spine">
-          <div class="step-dot" style="background:#7c3aed;color:#fff;">2</div>
-          <div class="step-line"></div>
-        </div>
-        <div class="step-content">
-          <div class="step-title" style="color:#7c3aed;">Navigate Branch Node</div>
-          <div class="step-desc">Branch contains <code>[30 | 40]</code>. Since 30 &lt; 35 &lt; 40, go to the leaf between 30 and 40. Another single pointer jump.</div>
-        </div>
-      </div>
-      <div class="step-item">
-        <div class="step-spine">
-          <div class="step-dot" style="background:#ca8a04;color:#fff;">3</div>
-          <div class="step-line"></div>
-        </div>
-        <div class="step-content">
-          <div class="step-title" style="color:#ca8a04;">Find in Leaf Node</div>
-          <div class="step-desc">Leaf contains <code>[32→row#8, 35→row#16, 38→row#3]</code>. Found <strong>35 → row#16</strong>. The leaf holds a pointer directly to the physical row on disk.</div>
-        </div>
-      </div>
-      <div class="step-item">
-        <div class="step-spine">
-          <div class="step-dot" style="background:#16a34a;color:#fff;">4</div>
-        </div>
-        <div class="step-content">
-          <div class="step-title" style="color:#16a34a;">Fetch row from disk</div>
-          <div class="step-desc">Use the row pointer (row#16) to jump directly to that row on disk. Return the full row. Total: <strong>3 node reads</strong> instead of scanning 1,000,000 rows. This is O(log n).</div>
-        </div>
-      </div>
-    </div>
-
-    <div class="diagram">
-      <span class="box-label">📋 Why O(log n)?</span>
-      A B-Tree with <strong>1 million rows</strong> has about 20 levels deep (log₂ 1,000,000 ≈ 20). That means at most <strong>20 node reads</strong> to find any row. Compare that to reading 1,000,000 rows sequentially — indexes are not just faster, they're a fundamentally different complexity class.
-    </div>
-
-    <h3>Range scans — why leaf links matter</h3>
-    <p>Leaf nodes are <strong>linked to each other in sorted order</strong> (like a doubly-linked list). This makes range queries like <code>WHERE age BETWEEN 25 AND 35</code> very efficient — find the start point with a tree traversal, then walk the linked leaves left to right.</p>
-    <div class="code-wrap">
-      <div class="code-bar"><div class="code-dots"><span class="dot-r"></span><span class="dot-y"></span><span class="dot-g"></span></div><span class="code-filename">btree_queries.sql</span><div></div></div>
-<pre><span class="cm">-- All of these use B-Tree efficiently:</span>
-
-<span class="kw">SELECT</span> * <span class="kw">FROM</span> users <span class="kw">WHERE</span> id = <span class="num">35</span>;                    <span class="cm">-- exact lookup  O(log n)</span>
-<span class="kw">SELECT</span> * <span class="kw">FROM</span> users <span class="kw">WHERE</span> age <span class="kw">BETWEEN</span> <span class="num">25</span> <span class="kw">AND</span> <span class="num">35</span>;     <span class="cm">-- range scan    O(log n + k)</span>
-<span class="kw">SELECT</span> * <span class="kw">FROM</span> users <span class="kw">WHERE</span> name <span class="kw">LIKE</span> <span class="str">'Am%'</span>;           <span class="cm">-- prefix scan   O(log n + k)</span>
-<span class="kw">SELECT</span> * <span class="kw">FROM</span> users <span class="kw">ORDER BY</span> created_at;              <span class="cm">-- sorted output O(n) but index-ordered</span>
-
-<span class="cm">-- These do NOT use B-Tree efficiently:</span>
-<span class="kw">SELECT</span> * <span class="kw">FROM</span> users <span class="kw">WHERE</span> name <span class="kw">LIKE</span> <span class="str">'%man'</span>;          <span class="cm">-- leading wildcard → full scan</span>
-<span class="kw">SELECT</span> * <span class="kw">FROM</span> users <span class="kw">WHERE</span> <span class="fn">UPPER</span>(email) = <span class="str">'A@X.COM'</span>;  <span class="cm">-- function on column → full scan</span>
-<span class="kw">SELECT</span> * <span class="kw">FROM</span> users <span class="kw">WHERE</span> age != <span class="num">25</span>;                <span class="cm">-- NOT EQUAL → usually full scan</span></pre>
+    <div class="toc">
+      <a onclick="go('why')">Why Indexes</a>
+      <a onclick="go('create')">Create</a>
+      <a onclick="go('types')">Types</a>
+      <a onclick="go('unique')">Unique</a>
+      <a onclick="go('composite')">Composite</a>
+      <a onclick="go('partial')">Partial</a>
+      <a onclick="go('explain')">EXPLAIN</a>
+      <a onclick="go('proscons')">Pros &amp; Cons</a>
+      <a onclick="go('real')">Real-World</a>
+      <a onclick="go('when')">When to Use</a>
+      <a onclick="go('whennot')">When NOT</a>
+      <a onclick="go('howto')">Create / Drop</a>
+      <a onclick="go('hownot')">Mistakes</a>
+      <a onclick="go('questions')">Interview Qs</a>
+      <a onclick="go('practice')">Practice</a>
     </div>
   </div>
-</div>
 
-<!-- ══ INDEX TYPES ══════════════════════════════════════ -->
-<div class="card" id="types">
-  <div class="card-title">🗂️ Index Types — All Explained</div>
-  <div class="card-body">
-
-    <div class="grid2">
-      <div class="cp-box cp-blue">
-        <div class="cp-head">🌳 B-Tree Index <span class="badge" style="margin-left:6px;font-size:10px">Default</span></div>
-        <div class="cp-body">
-          The default index. Stores sorted key values in a balanced tree. Supports <strong>=, &lt;, &gt;, BETWEEN, LIKE 'x%', ORDER BY</strong>.<br><br>
-          <code>CREATE INDEX idx_email ON users(email);</code><br><br>
-          Works in: PostgreSQL, MySQL, SQL Server, Oracle. <span class="idx-ok">✅ Production standard</span>
-        </div>
-      </div>
-      <div class="cp-box cp-purple">
-        <div class="cp-head">🔑 Unique Index</div>
-        <div class="cp-body">
-          B-Tree index that also enforces uniqueness. Auto-created when you add <code>UNIQUE</code> or <code>PRIMARY KEY</code>. Rejects duplicate values at write time.<br><br>
-          <code>CREATE UNIQUE INDEX idx_u_email ON users(email);</code><br><br>
-          <span class="idx-ok">✅ Use for: emails, usernames, SSN, any unique identifier</span>
-        </div>
-      </div>
-      <div class="cp-box cp-ok">
-        <div class="cp-head">📋 Composite Index (Multi-column)</div>
-        <div class="cp-body">
-          Index on multiple columns. Order matters — index on <code>(a, b)</code> can answer queries on <code>a</code> alone or <code>a AND b</code> together, but NOT <code>b</code> alone.<br><br>
-          <code>CREATE INDEX idx_name_dept ON employees(dept_id, name);</code><br><br>
-          <span class="idx-ok">✅ Use for: queries that filter on multiple columns together</span>
-        </div>
-      </div>
-      <div class="cp-box cp-warn">
-        <div class="cp-head">⚙️ Partial Index</div>
-        <div class="cp-body">
-          Index only a <em>subset</em> of rows matching a condition. Smaller and faster than full index. PostgreSQL and SQLite support it; MySQL does not.<br><br>
-          <code>CREATE INDEX idx_active ON users(email) WHERE active = true;</code><br><br>
-          <span class="idx-ok">✅ Use for: soft-deletes, status filters, selective queries</span>
-        </div>
-      </div>
-      <div class="cp-box cp-blue">
-        <div class="cp-head">🏎️ Covering Index</div>
-        <div class="cp-body">
-          Index includes all columns the query needs, so the DB never has to touch the actual table rows ("index-only scan"). Include non-key columns with <code>INCLUDE</code>.<br><br>
-          <code>CREATE INDEX idx_cov ON orders(user_id) INCLUDE (total, created_at);</code><br><br>
-          <span class="idx-ok">✅ Use for: high-frequency queries where every ms matters</span>
-        </div>
-      </div>
-      <div class="cp-box cp-warn">
-        <div class="cp-head">🔍 Full-Text Index</div>
-        <div class="cp-body">
-          Special index for searching text content — tokenises words, handles stemming, relevance ranking. For search boxes, article search, document search.<br><br>
-          <code>CREATE FULLTEXT INDEX idx_ft ON articles(body);</code> (MySQL)<br><br>
-          <span class="idx-warn">⚠️ Not a B-Tree — different structure, different rules</span>
-        </div>
-      </div>
-      <div class="cp-box cp-warn">
-        <div class="cp-head">🗃️ Hash Index</div>
-        <div class="cp-body">
-          Maps key → hash → row pointer. <strong>Only for exact equality</strong> (<code>=</code>). Cannot support range queries, ORDER BY, or LIKE at all. Faster than B-Tree for pure <code>=</code> lookups.<br><br>
-          <code>CREATE INDEX idx_hash ON users USING HASH (id);</code> (PostgreSQL)<br><br>
-          <span class="idx-warn">⚠️ Limited use. B-Tree is usually preferred even for =</span>
-        </div>
-      </div>
-      <div class="cp-box cp-warn">
-        <div class="cp-head">🌐 GiST / GIN (PostgreSQL)</div>
-        <div class="cp-body">
-          Specialized indexes for complex data types: <strong>GiST</strong> for geometric/spatial data, ranges, fuzzy search. <strong>GIN</strong> for array columns, JSONB, full-text.<br><br>
-          <code>CREATE INDEX idx_gin ON docs USING GIN(tags);</code><br><br>
-          <span class="idx-warn">⚠️ PostgreSQL only. Use for arrays, JSONB, geospatial data</span>
-        </div>
-      </div>
+  <div class="intro-summary">
+    <div class="intro-summary-title">🧩 Key Terms at a Glance</div>
+    <div class="summary-grid">
+      <div class="summary-item summary-blue" onclick="go('intro')"><div class="summary-icon">📚</div><div class="summary-text"><strong>Index:</strong> finds rows faster without scanning the whole table.</div></div>
+      <div class="summary-item summary-pink" onclick="go('types')"><div class="summary-icon">🌳</div><div class="summary-text"><strong>B-tree:</strong> the default; handles <code>=</code>, ranges, <code>BETWEEN</code> and <code>ORDER BY</code>.</div></div>
+      <div class="summary-item summary-amber" onclick="go('composite')"><div class="summary-icon">🧱</div><div class="summary-text"><strong>Composite:</strong> <code>(city, salary)</code> — column order matters.</div></div>
+      <div class="summary-item summary-green" onclick="go('partial')"><div class="summary-icon">🎯</div><div class="summary-text"><strong>Partial:</strong> index only rows matching a condition, e.g. <code>is_active = true</code>.</div></div>
+      <div class="summary-item summary-purple" onclick="go('unique')"><div class="summary-icon">🔒</div><div class="summary-text"><strong>Unique:</strong> faster lookups <em>and</em> no duplicate values.</div></div>
+      <div class="summary-item summary-teal" onclick="go('explain')"><div class="summary-icon">🔍</div><div class="summary-text"><strong>EXPLAIN ANALYZE:</strong> shows Index Scan vs Seq Scan.</div></div>
     </div>
   </div>
-</div>
 
-<!-- ══ WHEN TO USE ══════════════════════════════════════ -->
-<div class="card" id="when">
-  <div class="card-title">✅ When TO Use an Index</div>
-  <div class="card-body">
-    <div class="when-grid">
-      <div class="when-box when-yes">
-        <div class="when-title">✅ Index these columns</div>
-        <ul class="when-list">
-          <li><span class="ic">🔍</span><div><strong>WHERE clause columns</strong> — <code>WHERE email = ?</code>, <code>WHERE status = 'active'</code>. Any column used to filter rows.</div></li>
-          <li><span class="ic">🔗</span><div><strong>JOIN columns (foreign keys)</strong> — <code>orders.user_id</code> joined to <code>users.id</code>. Without an index here, every JOIN is a full scan.</div></li>
-          <li><span class="ic">📊</span><div><strong>ORDER BY columns</strong> — <code>ORDER BY created_at DESC</code>. B-Tree delivers pre-sorted results, skipping a sort step.</div></li>
-          <li><span class="ic">🔢</span><div><strong>High-cardinality columns</strong> — columns with many unique values (email, user_id, UUID). Index is most selective here.</div></li>
-          <li><span class="ic">🔎</span><div><strong>Prefix LIKE patterns</strong> — <code>LIKE 'Am%'</code>. B-Tree can seek the prefix. Not <code>LIKE '%man'</code>.</div></li>
-          <li><span class="ic">📅</span><div><strong>Range query columns</strong> — <code>BETWEEN</code>, <code>&gt;</code>, <code>&lt;</code> on dates, ages, prices.</div></li>
-          <li><span class="ic">🏆</span><div><strong>Primary key &amp; unique constraints</strong> — automatically indexed. Always fast.</div></li>
-        </ul>
-      </div>
-      <div class="when-box when-no">
-        <div class="when-title">🚫 Don't index these</div>
-        <ul class="when-list">
-          <li><span class="ic">🎨</span><div><strong>Low-cardinality columns</strong> — <code>gender (M/F)</code>, <code>boolean flags</code>, <code>status (3 values)</code>. Index barely helps — DB may ignore it.</div></li>
-          <li><span class="ic">📝</span><div><strong>Rarely queried columns</strong> — if a column only appears in one slow monthly report, the write-time overhead isn't worth it.</div></li>
-          <li><span class="ic">🐣</span><div><strong>Small tables (&lt;1000 rows)</strong> — full table scan is faster than B-Tree traversal overhead for tiny tables.</div></li>
-          <li><span class="ic">✏️</span><div><strong>Frequently updated columns</strong> — every UPDATE rebuilds the index entry. Heavy-write columns with indexes hurt write throughput.</div></li>
-          <li><span class="ic">🧪</span><div><strong>Columns only used with functions</strong> — <code>WHERE UPPER(name) = 'AMAN'</code> skips the index. Function-based index needed instead.</div></li>
-          <li><span class="ic">🗑️</span><div><strong>Columns in bulk-load tables</strong> — drop indexes before batch inserts of millions of rows, rebuild after. Massive speed improvement.</div></li>
-        </ul>
-      </div>
-    </div>
+  <div class="section-divider" id="intro"><span>📚 What Is an Index?</span></div>
+  <div class="card">
+    <div class="card-title">Like the Index Page of a Book</div>
+    <div class="card-content">
+      <div class="short-answer">An <strong>index</strong> in PostgreSQL is a database object that helps retrieve records faster <strong>without scanning the entire table</strong>.</div>
+      <p>Think of an index like the index page of a book.</p>
+      <div class="gb"><div class="gb-card bad"><span class="gb-tag">❌ WITHOUT AN INDEX</span><p>You read every page to find a particular topic.</p></div><div class="gb-card good"><span class="gb-tag">✅ WITH AN INDEX</span><p>You check the index and directly navigate to the required page.</p></div></div>
+      <p>Similarly, PostgreSQL indexes help locate rows faster.</p>
 
-    <div class="code-wrap">
-      <div class="code-bar"><div class="code-dots"><span class="dot-r"></span><span class="dot-y"></span><span class="dot-g"></span></div><span class="code-filename">when_to_index.sql</span><div></div></div>
-<pre><span class="cm">-- ✅ GOOD indexes — high value, commonly needed</span>
-
-<span class="cm">-- 1. Email login — equality lookup on unique high-cardinality column</span>
-<span class="kw">CREATE UNIQUE INDEX</span> idx_users_email <span class="kw">ON</span> users(email);
-
-<span class="cm">-- 2. FK on orders — every JOIN benefits</span>
-<span class="kw">CREATE INDEX</span> idx_orders_user_id <span class="kw">ON</span> orders(user_id);
-
-<span class="cm">-- 3. Date range filtering — dashboard "last 30 days"</span>
-<span class="kw">CREATE INDEX</span> idx_orders_created <span class="kw">ON</span> orders(created_at);
-
-<span class="cm">-- 4. Multi-column — filter by dept THEN sort by name</span>
-<span class="kw">CREATE INDEX</span> idx_emp_dept_name <span class="kw">ON</span> employees(dept_id, name);
-
-<span class="cm">-- 5. Partial — only index active users (skip deleted/inactive)</span>
-<span class="kw">CREATE INDEX</span> idx_active_users <span class="kw">ON</span> users(email) <span class="kw">WHERE</span> active = <span class="kw">TRUE</span>;
-
-<span class="cm">-- 6. Covering — query needs user_id + total — no table fetch needed</span>
-<span class="kw">CREATE INDEX</span> idx_orders_cover <span class="kw">ON</span> orders(user_id) <span class="kw">INCLUDE</span> (total);</pre>
     </div>
   </div>
-</div>
 
-<!-- ══ WHEN NOT TO USE ══════════════════════════════════ -->
-<div class="card" id="whennot">
-  <div class="card-title">🚫 When NOT to Use an Index — &amp; How Indexes Get Skipped</div>
-  <div class="card-body">
+  <div class="section-divider" id="why"><span>1️⃣ Why Do We Need Indexes?</span></div>
+  <div class="card">
+    <div class="card-title">1 Million Rows, One Lookup</div>
+    <div class="card-content">
+      <p>Suppose you have an <code>employees</code> table containing 1 million records.</p>
+      <div class="mini"><code class="ic1 blk" data-k="sql">SELECT *
+FROM employees
+WHERE employee_id = 5000;</code></div>
+      <div class="gb"><div class="gb-card bad"><span class="gb-tag">WITHOUT AN INDEX</span><p>PostgreSQL may perform a <strong>Sequential Scan</strong>, checking records one by one until it finds the matching record.</p></div><div class="gb-card good"><span class="gb-tag">WITH AN INDEX</span><p>PostgreSQL can use the index to locate the matching record more efficiently.</p></div></div>
+      <div class="flow"><div class="flow-row"><span class="flow-label">Without index — Sequential Scan</span><div class="step sm c-warn">1</div><span class="arrow">→</span><div class="step sm c-warn">2</div><span class="arrow">→</span><div class="step sm c-warn">3</div><span class="arrow">→</span><div class="step sm c-warn">4</div><span class="arrow">→</span><div class="step sm c-warn">5</div><span class="arrow">→</span><div class="step sm c-warn">6</div><span class="arrow">→</span><div class="step sm c-warn">7</div><span class="arrow">→</span><div class="step sm c-warn">8</div></div><span class="flow-note">Checks rows one by one until the matching record is found.</span><div class="flow-row"><span class="flow-label">With index — Index Scan</span><div class="step c-proc">Index: <code>employee_id</code> → row location</div><span class="arrow">→</span><div class="step c-dst">Matching row</div></div><span class="flow-note">Uses the index to find the matching row without scanning the whole table in many cases.</span></div>
 
-    <p>Indexes can be <strong>silently ignored</strong> by the query planner even when they exist. These are the most common reasons your index isn't being used:</p>
-
-    <div class="code-wrap">
-      <div class="code-bar"><div class="code-dots"><span class="dot-r"></span><span class="dot-y"></span><span class="dot-g"></span></div><span class="code-filename">index_killers.sql</span><div></div></div>
-<pre><span class="cm">-- ❌ 1. FUNCTION wrapping the column — index is useless</span>
-<span class="kw">SELECT</span> * <span class="kw">FROM</span> users <span class="kw">WHERE</span> <span class="fn">UPPER</span>(email) = <span class="str">'AMAN@X.COM'</span>;   <span class="cm">-- full scan</span>
-<span class="kw">SELECT</span> * <span class="kw">FROM</span> users <span class="kw">WHERE</span> <span class="fn">YEAR</span>(created_at) = <span class="num">2024</span>;       <span class="cm">-- full scan</span>
-<span class="cm">-- Fix: store the computed value, or use a function-based index</span>
-<span class="kw">SELECT</span> * <span class="kw">FROM</span> users <span class="kw">WHERE</span> email = <span class="fn">LOWER</span>(<span class="str">'AMAN@X.COM'</span>);   <span class="cm">-- ✅ function on VALUE, not column</span>
-
-<span class="cm">-- ❌ 2. Leading wildcard — B-Tree can't seek from the middle</span>
-<span class="kw">SELECT</span> * <span class="kw">FROM</span> users <span class="kw">WHERE</span> name <span class="kw">LIKE</span> <span class="str">'%man'</span>;              <span class="cm">-- full scan</span>
-<span class="kw">SELECT</span> * <span class="kw">FROM</span> users <span class="kw">WHERE</span> name <span class="kw">LIKE</span> <span class="str">'%am%'</span>;             <span class="cm">-- full scan</span>
-<span class="cm">-- Fix: use Full-Text search, or reverse-index trick</span>
-<span class="kw">SELECT</span> * <span class="kw">FROM</span> users <span class="kw">WHERE</span> name <span class="kw">LIKE</span> <span class="str">'Am%'</span>;              <span class="cm">-- ✅ prefix = B-Tree works</span>
-
-<span class="cm">-- ❌ 3. OR across different columns — planner often skips index</span>
-<span class="kw">SELECT</span> * <span class="kw">FROM</span> users <span class="kw">WHERE</span> email = <span class="str">'a@x.com'</span> <span class="kw">OR</span> name = <span class="str">'Aman'</span>;
-<span class="cm">-- Fix: UNION instead of OR</span>
-<span class="kw">SELECT</span> * <span class="kw">FROM</span> users <span class="kw">WHERE</span> email = <span class="str">'a@x.com'</span>
-<span class="kw">UNION</span>
-<span class="kw">SELECT</span> * <span class="kw">FROM</span> users <span class="kw">WHERE</span> name  = <span class="str">'Aman'</span>;                <span class="cm">-- ✅ each half uses its index</span>
-
-<span class="cm">-- ❌ 4. Implicit type conversion</span>
-<span class="kw">SELECT</span> * <span class="kw">FROM</span> users <span class="kw">WHERE</span> id = <span class="str">'123'</span>;                    <span class="cm">-- id is INT, '123' is string</span>
-<span class="cm">-- DB casts every row's id to string → full scan</span>
-<span class="cm">-- Fix: match types</span>
-<span class="kw">SELECT</span> * <span class="kw">FROM</span> users <span class="kw">WHERE</span> id = <span class="num">123</span>;                      <span class="cm">-- ✅ integer literal</span>
-
-<span class="cm">-- ❌ 5. NOT / != / NOT IN — usually forces full scan</span>
-<span class="kw">SELECT</span> * <span class="kw">FROM</span> orders <span class="kw">WHERE</span> status != <span class="str">'cancelled'</span>;        <span class="cm">-- full scan</span>
-<span class="cm">-- Fix: rewrite as positive equality or partial index</span>
-<span class="kw">SELECT</span> * <span class="kw">FROM</span> orders <span class="kw">WHERE</span> status <span class="kw">IN</span> (<span class="str">'pending'</span>, <span class="str">'paid'</span>);  <span class="cm">-- ✅ better</span>
-
-<span class="cm">-- ❌ 6. Skipping leading column of composite index</span>
-<span class="kw">CREATE INDEX</span> idx ON employees(dept_id, name);              <span class="cm">-- composite index</span>
-<span class="kw">SELECT</span> * <span class="kw">FROM</span> employees <span class="kw">WHERE</span> name = <span class="str">'Aman'</span>;             <span class="cm">-- ❌ skips dept_id → full scan</span>
-<span class="kw">SELECT</span> * <span class="kw">FROM</span> employees <span class="kw">WHERE</span> dept_id = <span class="num">10</span>;              <span class="cm">-- ✅ uses index (leading col)</span>
-<span class="kw">SELECT</span> * <span class="kw">FROM</span> employees <span class="kw">WHERE</span> dept_id = <span class="num">10</span> <span class="kw">AND</span> name = <span class="str">'A'</span>; <span class="cm">-- ✅ uses both cols</span></pre>
-    </div>
-
-    <div class="warning">
-      <span class="box-label">⚠️ Too many indexes</span>
-      Every index on a table must be updated on every <code>INSERT</code>, <code>UPDATE</code>, <code>DELETE</code>. A table with 12 indexes on it will have write performance 12× worse than a table with 1 index. Don't index "just in case" — profile first, index second.
-    </div>
-
-    <div class="tbl-wrap">
-      <table>
-        <thead><tr><th>Pattern</th><th>Index used?</th><th>Why</th><th>Fix</th></tr></thead>
-        <tbody>
-          <tr><td><code>WHERE col = val</code></td><td class="cell-hi">✅ Yes</td><td>Exact B-Tree seek</td><td>—</td></tr>
-          <tr><td><code>WHERE col LIKE 'x%'</code></td><td class="cell-hi">✅ Yes</td><td>Prefix scan from left</td><td>—</td></tr>
-          <tr><td><code>WHERE col BETWEEN a AND b</code></td><td class="cell-hi">✅ Yes</td><td>Range scan on leaf nodes</td><td>—</td></tr>
-          <tr><td><code>ORDER BY col</code></td><td class="cell-hi">✅ Yes</td><td>Pre-sorted in B-Tree</td><td>—</td></tr>
-          <tr><td><code>WHERE UPPER(col) = val</code></td><td class="cell-bad">❌ No</td><td>Function wraps column</td><td>Function-based index or lowercase data</td></tr>
-          <tr><td><code>WHERE col LIKE '%x'</code></td><td class="cell-bad">❌ No</td><td>Leading wildcard</td><td>Full-text index</td></tr>
-          <tr><td><code>WHERE col != val</code></td><td class="cell-warn">⚠️ Often No</td><td>Returns most rows anyway</td><td>Rewrite with positive IN()</td></tr>
-          <tr><td><code>WHERE col OR col2</code></td><td class="cell-warn">⚠️ Often No</td><td>Can't use single index</td><td>UNION of two queries</td></tr>
-          <tr><td><code>WHERE int_col = '123'</code></td><td class="cell-bad">❌ No</td><td>Type mismatch causes cast</td><td>Match types in query</td></tr>
-          <tr><td>Composite idx, skip leading col</td><td class="cell-bad">❌ No</td><td>Left-prefix rule violated</td><td>Put most-selective col first</td></tr>
-        </tbody>
-      </table>
     </div>
   </div>
-</div>
 
-<!-- ══ HOW TO CREATE ════════════════════════════════════ -->
-<div class="card" id="howto">
-  <div class="card-title">🛠️ How to Create, Check &amp; Drop Indexes</div>
-  <div class="card-body">
-    <div class="code-wrap">
-      <div class="code-bar"><div class="code-dots"><span class="dot-r"></span><span class="dot-y"></span><span class="dot-g"></span></div><span class="code-filename">index_management.sql</span><div></div></div>
-<pre><span class="cm">── CREATE ───────────────────────────────────────────────────</span>
+  <div class="section-divider" id="create"><span>2️⃣ How to Create an Index</span></div>
+  <div class="card">
+    <div class="card-title">CREATE INDEX</div>
+    <div class="card-content">
+      <p><strong>Syntax:</strong></p>
+      <div class="mini"><code class="ic1 blk" data-k="sql">CREATE INDEX index_name
+ON table_name (column_name);</code></div>
+      <p><strong>Example:</strong></p>
+      <div class="mini"><code class="ic1 blk" data-k="sql">CREATE INDEX idx_employees_city
+ON employees (city);</code></div>
+      <p>Now PostgreSQL has an index on the <code>city</code> column.</p>
+      <p>You can query:</p>
+      <div class="mini"><code class="ic1 blk" data-k="sql">SELECT *
+FROM employees
+WHERE city = &#x27;Hyderabad&#x27;;</code></div>
+      <p>PostgreSQL may use the index to retrieve matching records faster.</p>
+      <div class="note">📝 <strong>Note:</strong> PostgreSQL automatically creates indexes for PRIMARY KEY and UNIQUE constraints.</div>
 
-<span class="cm">-- Basic B-Tree</span>
-<span class="kw">CREATE INDEX</span> idx_users_email <span class="kw">ON</span> users(email);
-
-<span class="cm">-- Unique</span>
-<span class="kw">CREATE UNIQUE INDEX</span> idx_users_email <span class="kw">ON</span> users(email);
-
-<span class="cm">-- Composite (dept first — more selective)</span>
-<span class="kw">CREATE INDEX</span> idx_emp_dept_name <span class="kw">ON</span> employees(dept_id, name);
-
-<span class="cm">-- Partial (PostgreSQL / SQLite)</span>
-<span class="kw">CREATE INDEX</span> idx_active_email <span class="kw">ON</span> users(email) <span class="kw">WHERE</span> active = <span class="kw">TRUE</span>;
-
-<span class="cm">-- Covering (PostgreSQL)</span>
-<span class="kw">CREATE INDEX</span> idx_orders_cov <span class="kw">ON</span> orders(user_id) <span class="kw">INCLUDE</span> (total, created_at);
-
-<span class="cm">-- Concurrent (PostgreSQL) — doesn't lock table during build</span>
-<span class="kw">CREATE INDEX CONCURRENTLY</span> idx_big_table <span class="kw">ON</span> big_table(col);
-
-<span class="cm">── CHECK EXPLAIN ────────────────────────────────────────────</span>
-
-<span class="cm">-- PostgreSQL — see if index is being used</span>
-<span class="kw">EXPLAIN ANALYZE</span>
-<span class="kw">SELECT</span> * <span class="kw">FROM</span> users <span class="kw">WHERE</span> email = <span class="str">'aman@x.com'</span>;
-<span class="cm">-- Look for: "Index Scan" or "Index Only Scan" (good)</span>
-<span class="cm">--           "Seq Scan" (bad — no index used)</span>
-
-<span class="cm">-- MySQL</span>
-<span class="kw">EXPLAIN</span> <span class="kw">SELECT</span> * <span class="kw">FROM</span> users <span class="kw">WHERE</span> email = <span class="str">'aman@x.com'</span>;
-<span class="cm">-- Look at 'key' column — shows which index was used</span>
-<span class="cm">-- Look at 'rows' column — lower is better</span>
-
-<span class="cm">── LIST INDEXES ─────────────────────────────────────────────</span>
-
-<span class="cm">-- PostgreSQL</span>
-<span class="kw">SELECT</span> indexname, indexdef <span class="kw">FROM</span> pg_indexes <span class="kw">WHERE</span> tablename = <span class="str">'users'</span>;
-
-<span class="cm">-- MySQL</span>
-<span class="kw">SHOW INDEX FROM</span> users;
-
-<span class="cm">── DROP ─────────────────────────────────────────────────────</span>
-
-<span class="kw">DROP INDEX</span> idx_users_email;                         <span class="cm">-- PostgreSQL</span>
-<span class="kw">DROP INDEX</span> idx_users_email <span class="kw">ON</span> users;               <span class="cm">-- MySQL</span>
-<span class="kw">DROP INDEX IF EXISTS</span> idx_users_email;               <span class="cm">-- safe drop</span></pre>
     </div>
   </div>
-</div>
 
-<!-- ══ HOW NOT TO USE ═══════════════════════════════════ -->
-<div class="card" id="hownot">
-  <div class="card-title">❌ How NOT to Use Indexes — Common Mistakes</div>
-  <div class="card-body">
-    <div class="grid2">
-      <div class="cp-box cp-bad">
-        <div class="cp-head">❌ Over-indexing every column</div>
-        <div class="cp-body">
-          <code>CREATE INDEX ON users(name);<br>CREATE INDEX ON users(age);<br>CREATE INDEX ON users(city);<br>CREATE INDEX ON users(gender);<br>CREATE INDEX ON users(created_at);<br>CREATE INDEX ON users(last_login);</code><br><br>
-          Every insert/update now rebuilds 6+ indexes. Write performance collapses. Index bloat wastes storage. The query planner gets confused choosing between overlapping indexes.
-        </div>
-      </div>
-      <div class="cp-box cp-bad">
-        <div class="cp-head">❌ Wrong column order in composite</div>
-        <div class="cp-body">
-          <code>-- Wrong: name first (low cardinality per dept)</code><br>
-          <code>CREATE INDEX ON emp(name, dept_id);</code><br><br>
-          <code>-- Right: dept_id first (narrows down quickly)</code><br>
-          <code>CREATE INDEX ON emp(dept_id, name);</code><br><br>
-          Rule: put the <strong>most selective</strong> column (highest cardinality) first. Then sort column. The left-prefix rule means column order matters enormously.
-        </div>
-      </div>
-      <div class="cp-box cp-bad">
-        <div class="cp-head">❌ Indexing before you measure</div>
-        <div class="cp-body">
-          Adding indexes "just in case" on all columns you think might be queried. You end up with 15 indexes that slow every write, and only 3 are ever used.<br><br>
-          <strong>Correct flow:</strong><br>
-          1. Identify slow queries with <code>EXPLAIN ANALYZE</code><br>
-          2. Confirm it's a Seq Scan that should be an Index Scan<br>
-          3. Add the targeted index<br>
-          4. Re-run EXPLAIN to confirm it's used
-        </div>
-      </div>
-      <div class="cp-box cp-bad">
-        <div class="cp-head">❌ Forgetting to index foreign keys</div>
-        <div class="cp-body">
-          <code>-- orders.user_id references users.id</code><br>
-          <code>-- But no index on orders.user_id!</code><br><br>
-          Every <code>JOIN users ON orders.user_id = users.id</code> becomes a full scan of orders. This is the most common missed index in real apps.<br><br>
-          <strong>Rule:</strong> Every foreign key column should have an index. Always.
-        </div>
-      </div>
-    </div>
+  <div class="section-divider" id="types"><span>3️⃣ Types of Indexes in PostgreSQL</span></div>
+  <div class="card">
+    <div class="card-title">Five Index Types</div>
+    <div class="card-content">
+      <p>PostgreSQL supports multiple index types.</p>
+      <div class="table-scroll"><table><tr><th>Index type</th><th>Purpose</th><th>Common use</th></tr><tr><td>B-tree</td><td>Equality and range searches</td><td>Most common</td></tr><tr><td>Hash</td><td>Equality searches</td><td><code>=</code></td></tr><tr><td>GIN</td><td>Searching inside multiple values</td><td>JSONB, arrays</td></tr><tr><td>GiST</td><td>Geometric and specialized searches</td><td>Spatial data</td></tr><tr><td>BRIN</td><td>Large, physically ordered tables</td><td>Logs, timestamps</td></tr></table></div>
 
-    <div class="interview">
-      <span class="box-label">🎯 Interview pattern</span>
-      "How do you know when to add an index?" → <strong>Profile first.</strong> Use <code>EXPLAIN ANALYZE</code> to find Seq Scans on large tables with WHERE or JOIN conditions. Add a targeted index. Verify it switches to Index Scan. Never add indexes speculatively.
     </div>
   </div>
-</div>
+  <div class="card">
+    <div class="card-title">A. B-tree Index <span class="star">⭐ Most important</span></div>
+    <div class="card-content">
+      <p>B-tree is the <strong>default index type</strong> in PostgreSQL.</p>
+      <p>It supports:</p>
+      <div class="uses"><span>=</span><span>&gt;</span><span>&lt;</span><span>&gt;=</span><span>&lt;=</span><span>BETWEEN</span><span>Sorting with ORDER BY in suitable cases</span></div>
+      <p>Example:</p>
+      <div class="mini"><code class="ic1 blk" data-k="sql">CREATE INDEX idx_employee_salary
+ON employees (salary);</code></div>
+      <p>Queries:</p>
+      <div class="mini"><code class="ic1 blk" data-k="sql">SELECT *
+FROM employees
+WHERE salary &gt; 70000;</code></div>
+      <div class="mini"><code class="ic1 blk" data-k="sql">SELECT *
+FROM employees
+ORDER BY salary;</code></div>
+      <div class="remember">B-tree is generally the first choice for normal application columns.</div>
 
-<!-- ══ CHEAT SHEET ══════════════════════════════════════ -->
-<div class="card" id="cheat" style="border:3px solid #2563eb">
-  <div class="card-title" style="background:linear-gradient(135deg,#2563eb,#7c3aed)">📋 Index Cheat Sheet</div>
-  <div class="card-body">
-
-    <div class="tbl-wrap">
-      <table>
-        <thead><tr><th>Index Type</th><th>Supports</th><th>Use for</th><th>Avoid when</th></tr></thead>
-        <tbody>
-          <tr><td><span class="badge">B-Tree</span></td><td>=, &lt;, &gt;, BETWEEN, LIKE 'x%', ORDER BY</td><td>Everything — the default</td><td>Full-text, arrays, geospatial</td></tr>
-          <tr><td><span class="badge badge-purple">Unique</span></td><td>Same as B-Tree + uniqueness</td><td>email, username, SSN</td><td>Non-unique data</td></tr>
-          <tr><td><span class="badge badge-green">Composite</span></td><td>Multi-col queries, left-prefix</td><td>Filter + sort together</td><td>Queries on non-leading col only</td></tr>
-          <tr><td><span class="badge badge-teal">Partial</span></td><td>Subset of rows</td><td>active records, soft deletes</td><td>MySQL (not supported)</td></tr>
-          <tr><td><span class="badge badge-indigo">Covering</span></td><td>Index-only scan</td><td>High-freq queries, no table fetch</td><td>Very wide queries (many cols)</td></tr>
-          <tr><td><span class="badge badge-orange">Hash</span></td><td>= only</td><td>Pure equality, memory tables</td><td>Ranges, ORDER BY, LIKE</td></tr>
-          <tr><td><span class="badge badge-pink">Full-Text</span></td><td>Word search, relevance</td><td>Search boxes, article search</td><td>Exact equality queries</td></tr>
-        </tbody>
-      </table>
-    </div>
-
-    <div class="grid2" style="margin-top:20px">
-      <div>
-        <h3>✅ DO</h3>
-        <div class="step-flow">
-          <div class="pri-row"><span class="badge badge-green">1</span><div class="pri-content"><strong>Index foreign key columns</strong><p>Every FK should have an index. JOINs depend on it.</p></div></div>
-          <div class="pri-row"><span class="badge badge-green">2</span><div class="pri-content"><strong>Index WHERE and ORDER BY columns</strong><p>Most read queries benefit from these.</p></div></div>
-          <div class="pri-row"><span class="badge badge-green">3</span><div class="pri-content"><strong>Use EXPLAIN ANALYZE before adding</strong><p>Confirm the query does a Seq Scan first.</p></div></div>
-          <div class="pri-row"><span class="badge badge-green">4</span><div class="pri-content"><strong>Put high-cardinality col first in composite</strong><p>Left-prefix rule: most selective column leads.</p></div></div>
-          <div class="pri-row"><span class="badge badge-green">5</span><div class="pri-content"><strong>Drop indexes before bulk inserts</strong><p>Rebuild after loading. 10× faster bulk load.</p></div></div>
-        </div>
-      </div>
-      <div>
-        <h3>🚫 DON'T</h3>
-        <div class="step-flow">
-          <div class="pri-row"><span class="badge badge-red">1</span><div class="pri-content"><strong>Don't wrap indexed columns in functions</strong><p>UPPER(col), YEAR(col), LENGTH(col) kill the index.</p></div></div>
-          <div class="pri-row"><span class="badge badge-red">2</span><div class="pri-content"><strong>Don't index low-cardinality columns alone</strong><p>Boolean, gender, 3-value status — barely selective.</p></div></div>
-          <div class="pri-row"><span class="badge badge-red">3</span><div class="pri-content"><strong>Don't create duplicate or redundant indexes</strong><p>Index on (a) + index on (a, b) = (a) is redundant.</p></div></div>
-          <div class="pri-row"><span class="badge badge-red">4</span><div class="pri-content"><strong>Don't use leading wildcard LIKE '%x'</strong><p>B-Tree can't seek from the middle of a string.</p></div></div>
-          <div class="pri-row"><span class="badge badge-red">5</span><div class="pri-content"><strong>Don't index everything speculatively</strong><p>Measure first. Every unused index costs write time.</p></div></div>
-        </div>
-      </div>
-    </div>
-
-    <div class="remember" style="margin-top:20px">
-      <span class="box-label">🧠 Golden Rule</span>
-      <strong>Indexes are not free.</strong> Every index costs storage, slows writes, and must be maintained. The right strategy: <em>normalize your schema → identify slow queries → add targeted indexes → verify with EXPLAIN → done.</em> Never guess.
     </div>
   </div>
-</div>
+  <div class="card">
+    <div class="card-title">B. Hash Index</div>
+    <div class="card-content">
+      <p>Used for equality comparisons only.</p>
+      <div class="mini"><code class="ic1 blk" data-k="sql">CREATE INDEX idx_employee_city_hash
+ON employees USING HASH (city);</code></div>
+      <p>Example:</p>
+      <div class="mini"><code class="ic1 blk" data-k="sql">SELECT *
+FROM employees
+WHERE city = &#x27;Hyderabad&#x27;;</code></div>
+      <div class="warning">It does not support range conditions like <code>&gt;</code> or <code>BETWEEN</code>.</div>
+
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">C. GIN Index</div>
+    <div class="card-content">
+      <p>GIN stands for <strong>Generalized Inverted Index</strong>.</p>
+      <p>Useful when searching inside:</p>
+      <div class="uses"><span>JSONB data</span><span>Array columns</span><span>Full-text search data</span></div>
+      <p>Example with JSONB:</p>
+      <div class="mini"><code class="ic1 blk" data-k="sql">CREATE INDEX idx_products_details
+ON products USING GIN (details);</code></div>
+      <p>Query:</p>
+      <div class="mini"><code class="ic1 blk" data-k="sql">SELECT *
+FROM products
+WHERE details @&gt; &#x27;{&quot;brand&quot;: &quot;Samsung&quot;}&#x27;;</code></div>
+      <p>This can help search JSONB values efficiently.</p>
+
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">D. GiST Index</div>
+    <div class="card-content">
+      <p>GiST stands for <strong>Generalized Search Tree</strong>.</p>
+      <p>Commonly used for:</p>
+      <div class="uses"><span>Geographical data</span><span>Spatial searches</span><span>Range types</span><span>Similarity searches with appropriate operator classes</span></div>
+      <p>Example:</p>
+      <div class="mini"><code class="ic1 blk" data-k="sql">CREATE INDEX idx_locations_coordinates
+ON locations USING GIST (coordinates);</code></div>
+      <p>This is commonly useful with <strong>PostGIS</strong> geographical data.</p>
+
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">E. BRIN Index</div>
+    <div class="card-content">
+      <p>BRIN stands for <strong>Block Range Index</strong>.</p>
+      <p>Useful for very large tables where data is physically correlated with a column, such as timestamps in logs.</p>
+      <p>Example:</p>
+      <div class="mini"><code class="ic1 blk" data-k="sql">CREATE INDEX idx_logs_created_at
+ON logs USING BRIN (created_at);</code></div>
+      <p>It stores summaries of ranges of table blocks instead of individual row locations, making it much smaller than a typical B-tree index.</p>
+
+    </div>
+  </div>
+
+  <div class="section-divider" id="unique"><span>4️⃣ Unique Index</span></div>
+  <div class="card">
+    <div class="card-title">No Duplicate Values</div>
+    <div class="card-content">
+      <p>A unique index prevents duplicate values in a column or combination of columns.</p>
+      <div class="mini"><code class="ic1 blk" data-k="sql">CREATE UNIQUE INDEX idx_employees_email
+ON employees (email);</code></div>
+      <p>Now duplicate email values are not allowed.</p>
+      <p>For example:</p>
+      <div class="mini"><code class="ic1 blk" data-k="sql">INSERT INTO employees (employee_name, email)
+VALUES (&#x27;Rahul&#x27;, &#x27;rahul@gmail.com&#x27;);</code></div>
+      <div class="warning">If that email already exists, PostgreSQL rejects the insert.</div>
+      <p><strong>Difference:</strong></p>
+      <div class="duo"><div class="duo-card d1"><span class="duo-tag">NORMAL INDEX</span><p>Improves data retrieval.</p></div><div class="duo-card d2"><span class="duo-tag">UNIQUE INDEX</span><p>Improves retrieval and enforces uniqueness.</p></div></div>
+
+    </div>
+  </div>
+
+  <div class="section-divider" id="composite"><span>5️⃣ Composite Index (Multiple Columns)</span></div>
+  <div class="card">
+    <div class="card-title">(city, salary) ≠ (salary, city)</div>
+    <div class="card-content">
+      <p>A composite index is created on two or more columns.</p>
+      <p>Example:</p>
+      <div class="mini"><code class="ic1 blk" data-k="sql">CREATE INDEX idx_employee_city_salary
+ON employees (city, salary);</code></div>
+      <p>Now consider:</p>
+      <div class="code-block" data-file="composite-query.sql" data-lang="SQL" data-hl="3,4">
+<pre><code>SELECT *
+FROM employees
+WHERE city = &#x27;Hyderabad&#x27;
+AND salary &gt; 70000;</code></pre>
+      </div>
+      <p>This index can help PostgreSQL locate records efficiently.</p>
+      <div class="warning"><strong>Important: Column order matters.</strong></div>
+      <p>For an index on <code>(city, salary)</code>:</p>
+      <div class="table-scroll"><table><tr><th>Query</th><th>Index usefulness</th></tr>
+<tr><td><code>WHERE city = 'Hyderabad'</code></td><td><span class="yn y">Yes</span></td></tr>
+<tr><td><code>WHERE city = 'Hyderabad' AND salary &gt; 70000</code></td><td><span class="yn y">Yes</span></td></tr>
+<tr><td><code>WHERE salary &gt; 70000</code></td><td><span class="yn n">Generally not efficient for this index</span></td></tr></table></div>
+      <div class="flow">
+        <div class="flow-row"><span class="flow-label">Index organised by</span><div class="step c-src"><code>city</code> first</div><span class="arrow">→</span><div class="step c-proc">then <code>salary</code></div></div>
+      </div>
+      <p>This is because the index is organized primarily by <code>city</code>, then by <code>salary</code>.</p>
+
+    </div>
+  </div>
+
+  <div class="section-divider" id="partial"><span>6️⃣ Partial Index</span></div>
+  <div class="card">
+    <div class="card-title">Index Only the Rows You Query</div>
+    <div class="card-content">
+      <p>A partial index indexes <strong>only records that satisfy a condition</strong>.</p>
+      <p>Example: Suppose you have 1 million employees, but only a small number are active.</p>
+      <div class="mini"><code class="ic1 blk" data-k="sql">CREATE INDEX idx_active_employees
+ON employees (employee_id)
+WHERE is_active = true;</code></div>
+      <p>Now the index contains only active employees.</p>
+      <p>Query:</p>
+      <div class="code-block" data-file="partial-query.sql" data-lang="SQL" data-hl="3,4">
+<pre><code>SELECT *
+FROM employees
+WHERE employee_id = 101
+AND is_active = true;</code></pre>
+      </div>
+      <p>This can save index storage and improve performance for queries matching the condition.</p>
+
+    </div>
+  </div>
+
+  <div class="section-divider" id="explain"><span>7️⃣ How to Check Whether an Index Is Being Used</span></div>
+  <div class="card">
+    <div class="card-title">EXPLAIN / EXPLAIN ANALYZE</div>
+    <div class="card-content">
+      <p>PostgreSQL provides <code>EXPLAIN</code> and <code>EXPLAIN ANALYZE</code>.</p>
+      <div class="code-block" data-file="explain.sql" data-lang="SQL" data-hl="1">
+<pre><code>EXPLAIN
+SELECT *
+FROM employees
+WHERE employee_id = 101;</code></pre>
+      </div>
+      <p>Possible output:</p>
+      <div class="gb"><div class="gb-card bad"><span class="gb-tag">✅ INDEX USED</span><code class="ic1 blk" data-k="plain">Index Scan using employees_pkey
+  Index Cond: (employee_id = 101)</code><p>This indicates PostgreSQL is using an index.</p></div><div class="gb-card good"><span class="gb-tag">⚠️ SEQUENTIAL SCAN</span><code class="ic1 blk" data-k="plain">Seq Scan on employees
+  Filter: (employee_id = 101)</code><p>This means PostgreSQL is scanning the table sequentially.</p></div></div>
+      <div class="warning"><strong>Important:</strong> PostgreSQL does not always use an index, even when one exists. For small tables or queries returning a large percentage of rows, a sequential scan may be faster.</div>
+
+    </div>
+  </div>
+
+  <div class="section-divider" id="drop"><span>8️⃣ How to Drop an Index</span></div>
+  <div class="card">
+    <div class="card-title">DROP INDEX</div>
+    <div class="card-content">
+      <div class="mini"><code class="ic1" data-k="sql">DROP INDEX idx_employees_city;</code></div>
+      <p>To avoid an error if the index doesn't exist:</p>
+      <div class="mini"><code class="ic1" data-k="sql">DROP INDEX IF EXISTS idx_employees_city;</code></div>
+
+    </div>
+  </div>
+
+  <div class="section-divider" id="proscons"><span>9️⃣ Advantages and Disadvantages</span></div>
+  <div class="card">
+    <div class="card-title">Faster Reads, Costlier Writes</div>
+    <div class="card-content">
+      <div class="gb"><div class="gb-card bad"><span class="gb-tag">✅ ADVANTAGES</span><ul><li>Faster SELECT queries</li><li>Faster filtering</li><li>Helps sorting</li><li>Improves JOIN performance</li></ul></div><div class="gb-card good"><span class="gb-tag">⚠️ DISADVANTAGES</span><ul><li>Requires additional storage</li><li>Slower INSERT operations</li><li>Slower UPDATE operations on indexed columns</li><li>Slower DELETE operations due to index maintenance</li></ul></div></div>
+      <h4>Why can INSERT, UPDATE and DELETE become slower?</h4>
+      <div class="note">Because whenever indexed column values change, PostgreSQL may need to update the corresponding indexes as well.</div>
+
+    </div>
+  </div>
+
+  <div class="section-divider" id="real"><span>🔟 Real-World Industry Examples</span></div>
+  <div class="card">
+    <div class="card-title">E-commerce Indexes</div>
+    <div class="card-content">
+      <p>Consider an e-commerce application.</p>
+      <div class="table-scroll"><table><tr><th>Table</th><th>Column</th><th>Index reason</th></tr><tr><td>Users</td><td>email</td><td>Login and lookup</td></tr><tr><td>Products</td><td>category_id</td><td>Product filtering</td></tr><tr><td>Orders</td><td>customer_id</td><td>Customer order history</td></tr><tr><td>Orders</td><td>created_at</td><td>Date-based filtering</td></tr><tr><td>Payments</td><td>transaction_id</td><td>Transaction lookup</td></tr><tr><td>Employees</td><td>department_id</td><td>Department filtering</td></tr></table></div>
+      <p>For example, when a user opens their order history:</p>
+      <div class="code-block" data-file="order-history.sql" data-lang="SQL" data-hl="3,4">
+<pre><code>SELECT *
+FROM orders
+WHERE customer_id = 101
+ORDER BY created_at DESC;</code></pre>
+      </div>
+      <p>A suitable composite index:</p>
+      <div class="mini"><code class="ic1 blk" data-k="sql">CREATE INDEX idx_orders_customer_created
+ON orders (customer_id, created_at DESC);</code></div>
+      <p>This can help PostgreSQL filter by customer and retrieve their orders in descending date order.</p>
+
+    </div>
+  </div>
+
+  <div class="section-divider" id="when"><span>1️⃣1️⃣ When TO Use an Index</span></div>
+  <div class="card">
+    <div class="card-title">✅ When TO Use an Index</div>
+    <div class="card-content">
+      <div class="gb"><div class="gb-card good"><span class="gb-tag">✅ INDEX THESE COLUMNS</span><ul class="wl"><li><span class="ic">🔍</span><div><strong>WHERE clause columns</strong> — <code>WHERE email = ?</code>, <code>WHERE status = 'active'</code>. Any column used to filter rows.</div></li><li><span class="ic">🔗</span><div><strong>JOIN columns (foreign keys)</strong> — <code>orders.user_id</code> joined to <code>users.id</code>. Without an index here, every JOIN is a full scan.</div></li><li><span class="ic">📊</span><div><strong>ORDER BY columns</strong> — <code>ORDER BY created_at DESC</code>. B-Tree delivers pre-sorted results, skipping a sort step.</div></li><li><span class="ic">🔢</span><div><strong>High-cardinality columns</strong> — columns with many unique values (email, user_id, UUID). Index is most selective here.</div></li><li><span class="ic">🔎</span><div><strong>Prefix LIKE patterns</strong> — <code>LIKE 'Am%'</code>. B-Tree can seek the prefix. Not <code>LIKE '%man'</code>.</div></li><li><span class="ic">📅</span><div><strong>Range query columns</strong> — <code>BETWEEN</code>, <code>&gt;</code>, <code>&lt;</code> on dates, ages, prices.</div></li><li><span class="ic">🏆</span><div><strong>Primary key &amp; unique constraints</strong> — automatically indexed. Always fast.</div></li></ul></div><div class="gb-card bad"><span class="gb-tag">🚫 DON'T INDEX THESE</span><ul class="wl"><li><span class="ic">🎨</span><div><strong>Low-cardinality columns</strong> — <code>gender (M/F)</code>, <code>boolean flags</code>, <code>status (3 values)</code>. Index barely helps — DB may ignore it.</div></li><li><span class="ic">📝</span><div><strong>Rarely queried columns</strong> — if a column only appears in one slow monthly report, the write-time overhead isn't worth it.</div></li><li><span class="ic">🐣</span><div><strong>Small tables (&lt;1000 rows)</strong> — full table scan is faster than B-Tree traversal overhead for tiny tables.</div></li><li><span class="ic">✏️</span><div><strong>Frequently updated columns</strong> — every UPDATE rebuilds the index entry. Heavy-write columns with indexes hurt write throughput.</div></li><li><span class="ic">🧪</span><div><strong>Columns only used with functions</strong> — <code>WHERE UPPER(name) = 'AMAN'</code> skips the index. Function-based index needed instead.</div></li><li><span class="ic">🗑️</span><div><strong>Columns in bulk-load tables</strong> — drop indexes before batch inserts of millions of rows, rebuild after. Massive speed improvement.</div></li></ul></div></div>
+      <div class="code-block" data-file="when_to_index.sql" data-lang="SQL" data-hl="4,7,10,13,16,19">
+<pre><code>-- ✅ GOOD indexes — high value, commonly needed
+
+-- 1. Email login — equality lookup on unique high-cardinality column
+CREATE UNIQUE INDEX idx_users_email ON users(email);
+
+-- 2. FK on orders — every JOIN benefits
+CREATE INDEX idx_orders_user_id ON orders(user_id);
+
+-- 3. Date range filtering — dashboard &quot;last 30 days&quot;
+CREATE INDEX idx_orders_created ON orders(created_at);
+
+-- 4. Multi-column — filter by dept THEN sort by name
+CREATE INDEX idx_emp_dept_name ON employees(dept_id, name);
+
+-- 5. Partial — only index active users (skip deleted/inactive)
+CREATE INDEX idx_active_users ON users(email) WHERE active = TRUE;
+
+-- 6. Covering — query needs user_id + total — no table fetch needed
+CREATE INDEX idx_orders_cover ON orders(user_id) INCLUDE (total);</code></pre>
+      </div>
+
+    </div>
+  </div>
+
+  <div class="section-divider" id="whennot"><span>1️⃣2️⃣ When NOT to Use an Index — &amp; How Indexes Get Skipped</span></div>
+  <div class="card">
+    <div class="card-title">🚫 When NOT to Use an Index — &amp; How Indexes Get Skipped</div>
+    <div class="card-content">
+      <p>Indexes can be <strong>silently ignored</strong> by the query planner even when they exist. These are the most common reasons your index isn't being used:</p>
+      <div class="code-block" data-file="index_killers.sql" data-lang="SQL" data-hl="1,7,13,20,26,31">
+<pre><code>-- ❌ 1. FUNCTION wrapping the column — index is useless
+SELECT * FROM users WHERE UPPER(email) = &#x27;AMAN@X.COM&#x27;;   -- full scan
+SELECT * FROM users WHERE YEAR(created_at) = 2024;       -- full scan
+-- Fix: store the computed value, or use a function-based index
+SELECT * FROM users WHERE email = LOWER(&#x27;AMAN@X.COM&#x27;);   -- ✅ function on VALUE, not column
+
+-- ❌ 2. Leading wildcard — B-Tree can&#x27;t seek from the middle
+SELECT * FROM users WHERE name LIKE &#x27;%man&#x27;;              -- full scan
+SELECT * FROM users WHERE name LIKE &#x27;%am%&#x27;;              -- full scan
+-- Fix: use Full-Text search, or reverse-index trick
+SELECT * FROM users WHERE name LIKE &#x27;Am%&#x27;;               -- ✅ prefix = B-Tree works
+
+-- ❌ 3. OR across different columns — planner often skips index
+SELECT * FROM users WHERE email = &#x27;a@x.com&#x27; OR name = &#x27;Aman&#x27;;
+-- Fix: UNION instead of OR
+SELECT * FROM users WHERE email = &#x27;a@x.com&#x27;
+UNION
+SELECT * FROM users WHERE name  = &#x27;Aman&#x27;;                -- ✅ each half uses its index
+
+-- ❌ 4. Implicit type conversion
+SELECT * FROM users WHERE id = &#x27;123&#x27;;                    -- id is INT, &#x27;123&#x27; is string
+-- DB casts every row&#x27;s id to string → full scan
+-- Fix: match types
+SELECT * FROM users WHERE id = 123;                      -- ✅ integer literal
+
+-- ❌ 5. NOT / != / NOT IN — usually forces full scan
+SELECT * FROM orders WHERE status != &#x27;cancelled&#x27;;        -- full scan
+-- Fix: rewrite as positive equality or partial index
+SELECT * FROM orders WHERE status IN (&#x27;pending&#x27;, &#x27;paid&#x27;);  -- ✅ better
+
+-- ❌ 6. Skipping leading column of composite index
+CREATE INDEX idx ON employees(dept_id, name);              -- composite index
+SELECT * FROM employees WHERE name = &#x27;Aman&#x27;;             -- ❌ skips dept_id → full scan
+SELECT * FROM employees WHERE dept_id = 10;              -- ✅ uses index (leading col)
+SELECT * FROM employees WHERE dept_id = 10 AND name = &#x27;A&#x27;; -- ✅ uses both cols</code></pre>
+      </div>
+      <div class="warning"><strong>⚠️ Too many indexes:</strong> Every index on a table must be updated on every <code>INSERT</code>, <code>UPDATE</code>, <code>DELETE</code>. A table with 12 indexes on it will have write performance 12× worse than a table with 1 index. Don't index “just in case” — profile first, index second.</div>
+      <div class="table-scroll"><table><tr><th>Pattern</th><th>Index used?</th><th>Why</th><th>Fix</th></tr><tr><td><code>WHERE col = val</code></td><td><span class="yn y">✅ Yes</span></td><td>Exact B-Tree seek</td><td>—</td></tr><tr><td><code>WHERE col LIKE 'x%'</code></td><td><span class="yn y">✅ Yes</span></td><td>Prefix scan from left</td><td>—</td></tr><tr><td><code>WHERE col BETWEEN a AND b</code></td><td><span class="yn y">✅ Yes</span></td><td>Range scan on leaf nodes</td><td>—</td></tr><tr><td><code>ORDER BY col</code></td><td><span class="yn y">✅ Yes</span></td><td>Pre-sorted in B-Tree</td><td>—</td></tr><tr><td><code>WHERE UPPER(col) = val</code></td><td><span class="yn n">❌ No</span></td><td>Function wraps column</td><td>Function-based index or lowercase data</td></tr><tr><td><code>WHERE col LIKE '%x'</code></td><td><span class="yn n">❌ No</span></td><td>Leading wildcard</td><td>Full-text index</td></tr><tr><td><code>WHERE col != val</code></td><td><span class="yn w">⚠️ Often No</span></td><td>Returns most rows anyway</td><td>Rewrite with positive IN()</td></tr><tr><td><code>WHERE col OR col2</code></td><td><span class="yn w">⚠️ Often No</span></td><td>Can't use single index</td><td>UNION of two queries</td></tr><tr><td><code>WHERE int_col = '123'</code></td><td><span class="yn n">❌ No</span></td><td>Type mismatch causes cast</td><td>Match types in query</td></tr><tr><td>Composite idx, skip leading col</td><td><span class="yn n">❌ No</span></td><td>Left-prefix rule violated</td><td>Put most-selective col first</td></tr></table></div>
+
+    </div>
+  </div>
+
+  <div class="section-divider" id="howto"><span>1️⃣3️⃣ How to Create, Check &amp; Drop Indexes</span></div>
+  <div class="card">
+    <div class="card-title">🛠️ Create, Check, List &amp; Drop</div>
+    <div class="card-content">
+      <h4>── CREATE ──</h4>
+      <div class="code-block" data-file="create.sql" data-lang="SQL" data-hl="2,5,8,11,14,17">
+<pre><code>-- Basic B-Tree
+CREATE INDEX idx_users_email ON users(email);
+
+-- Unique
+CREATE UNIQUE INDEX idx_users_email ON users(email);
+
+-- Composite (dept first — more selective)
+CREATE INDEX idx_emp_dept_name ON employees(dept_id, name);
+
+-- Partial (PostgreSQL / SQLite)
+CREATE INDEX idx_active_email ON users(email) WHERE active = TRUE;
+
+-- Covering (PostgreSQL)
+CREATE INDEX idx_orders_cov ON orders(user_id) INCLUDE (total, created_at);
+
+-- Concurrent (PostgreSQL) — doesn&#x27;t lock table during build
+CREATE INDEX CONCURRENTLY idx_big_table ON big_table(col);</code></pre>
+      </div>
+      <h4>── CHECK EXPLAIN ──</h4>
+      <div class="code-block" data-file="check-explain.sql" data-lang="SQL" data-hl="2,5,6">
+<pre><code>-- PostgreSQL — see if index is being used
+EXPLAIN ANALYZE
+SELECT * FROM users WHERE email = &#x27;aman@x.com&#x27;;
+-- Look for: &quot;Index Scan&quot; or &quot;Index Only Scan&quot; (good)
+--           &quot;Seq Scan&quot; (bad — no index used)
+
+-- MySQL
+EXPLAIN SELECT * FROM users WHERE email = &#x27;aman@x.com&#x27;;
+-- Look at &#x27;key&#x27; column — shows which index was used
+-- Look at &#x27;rows&#x27; column — lower is better</code></pre>
+      </div>
+      <h4>── LIST INDEXES ──</h4>
+      <div class="code-block" data-file="list-indexes.sql" data-lang="SQL" data-hl="2,5">
+<pre><code>-- PostgreSQL
+SELECT indexname, indexdef FROM pg_indexes WHERE tablename = &#x27;users&#x27;;
+
+-- MySQL
+SHOW INDEX FROM users;</code></pre>
+      </div>
+      <h4>── DROP ──</h4>
+      <div class="mini"><code class="ic1 blk" data-k="sql">DROP INDEX idx_users_email;                         -- PostgreSQL
+DROP INDEX idx_users_email ON users;               -- MySQL
+DROP INDEX IF EXISTS idx_users_email;               -- safe drop</code></div>
+
+    </div>
+  </div>
+
+  <div class="section-divider" id="hownot"><span>1️⃣4️⃣ How NOT to Use Indexes — Common Mistakes</span></div>
+  <div class="card">
+    <div class="card-title">❌ Common Mistakes</div>
+    <div class="card-content">
+      <div class="gb4"><div class="gb-card bad"><span class="gb-tag">❌ Over-indexing every column</span><code class="ic1 blk" data-k="sql">CREATE INDEX ON users(name);
+CREATE INDEX ON users(age);
+CREATE INDEX ON users(city);
+CREATE INDEX ON users(gender);
+CREATE INDEX ON users(created_at);
+CREATE INDEX ON users(last_login);</code><p>Every insert/update now rebuilds 6+ indexes. Write performance collapses. Index bloat wastes storage. The query planner gets confused choosing between overlapping indexes.</p></div><div class="gb-card bad"><span class="gb-tag">❌ Wrong column order in composite</span><code class="ic1 blk" data-k="sql">-- Wrong: name first (low cardinality per dept)
+CREATE INDEX ON emp(name, dept_id);</code><code class="ic1 blk" data-k="sql">-- Right: dept_id first (narrows down quickly)
+CREATE INDEX ON emp(dept_id, name);</code><p>Rule: put the <strong>most selective</strong> column (highest cardinality) first. Then sort column. The left-prefix rule means column order matters enormously.</p></div><div class="gb-card bad"><span class="gb-tag">❌ Indexing before you measure</span><p>Adding indexes “just in case” on all columns you think might be queried. You end up with 15 indexes that slow every write, and only 3 are ever used.</p><p><strong>Correct flow:</strong></p><ol class="steps4"><li>Identify slow queries with <code>EXPLAIN ANALYZE</code></li><li>Confirm it's a Seq Scan that should be an Index Scan</li><li>Add the targeted index</li><li>Re-run EXPLAIN to confirm it's used</li></ol></div><div class="gb-card bad"><span class="gb-tag">❌ Forgetting to index foreign keys</span><code class="ic1 blk" data-k="sql">-- orders.user_id references users.id
+-- But no index on orders.user_id!</code><p>Every <code>JOIN users ON orders.user_id = users.id</code> becomes a full scan of orders. This is the most common missed index in real apps.</p><p><strong>Rule:</strong> Every foreign key column should have an index. Always.</p></div></div>
+      <div class="interview" style="--lbl:'🎯 INTERVIEW PATTERN'">“How do you know when to add an index?” → <strong>Profile first.</strong> Use <code>EXPLAIN ANALYZE</code> to find Seq Scans on large tables with WHERE or JOIN conditions. Add a targeted index. Verify it switches to Index Scan. Never add indexes speculatively.</div>
+
+    </div>
+  </div>
+
+  <div class="section-divider" id="questions"><span>1️⃣5️⃣ Important Interview Questions</span></div>
+  <div class="card">
+    <div class="card-title">14 Questions to Prepare</div>
+    <div class="card-content">
+      <ol class="qlist"><li>What is an index in PostgreSQL?</li><li>Why do we need indexes?</li><li>What is the difference between Sequential Scan and Index Scan?</li><li>What is a B-tree index?</li><li>What is the difference between B-tree and Hash indexes?</li><li>What is a composite index?</li><li>Why does column order matter in composite indexes?</li><li>What is a partial index?</li><li>What is a unique index?</li><li>What are the disadvantages of indexes?</li><li>Does PostgreSQL automatically create indexes?</li><li>How do you check whether a query uses an index?</li><li>Can PostgreSQL ignore an existing index?</li><li>Can we create multiple indexes on one table?</li></ol>
+
+    </div>
+  </div>
+
+  <div class="section-divider" id="practice"><span>1️⃣6️⃣ Practical Exercises</span></div>
+  <div class="card">
+    <div class="card-title">Index Practice</div>
+    <div class="card-content">
+      <p>Use your existing <code>employees</code>, <code>orders</code>, and <code>products</code> tables to practice.</p>
+      <div class="ex-head"><strong>Index practice</strong><span class="ex-count" id="ex-count">0/6 answers viewed</span></div>
+      <div class="exlist">
+        <div class="ex-item"><div class="ex-q"><span class="ex-n">1</span><span>Create a normal index on <code>employees.city</code>.</span><button class="ex-btn" type="button" data-i="1">Show answer</button></div><div class="ex-a"><code class="ic1 blk" data-k="sql">CREATE INDEX idx_employees_city
+ON employees (city);</code></div></div>
+        <div class="ex-item"><div class="ex-q"><span class="ex-n">2</span><span>Create an index on <code>employees.salary</code>.</span><button class="ex-btn" type="button" data-i="2">Show answer</button></div><div class="ex-a"><code class="ic1 blk" data-k="sql">CREATE INDEX idx_employee_salary
+ON employees (salary);</code></div></div>
+        <div class="ex-item"><div class="ex-q"><span class="ex-n">3</span><span>Create a composite index on <code>orders.customer_id</code> and <code>orders.order_date</code>.</span><button class="ex-btn" type="button" data-i="3">Show answer</button></div><div class="ex-a"><code class="ic1 blk" data-k="sql">CREATE INDEX idx_orders_customer_date
+ON orders (customer_id, order_date);</code></div></div>
+        <div class="ex-item"><div class="ex-q"><span class="ex-n">4</span><span>Create a unique index on <code>employees.email</code>.</span><button class="ex-btn" type="button" data-i="4">Show answer</button></div><div class="ex-a"><code class="ic1 blk" data-k="sql">CREATE UNIQUE INDEX idx_employees_email
+ON employees (email);</code></div></div>
+        <div class="ex-item"><div class="ex-q"><span class="ex-n">5</span><span>Create a partial index for active products only.</span><button class="ex-btn" type="button" data-i="5">Show answer</button></div><div class="ex-a"><code class="ic1 blk" data-k="sql">CREATE INDEX idx_active_products
+ON products (product_id)
+WHERE is_active = true;</code></div></div>
+        <div class="ex-item"><div class="ex-q"><span class="ex-n">6</span><span>Check whether an index is used for filtering employees by salary.</span><button class="ex-btn" type="button" data-i="6">Show answer</button></div><div class="ex-a"><code class="ic1 blk" data-k="sql">EXPLAIN ANALYZE
+SELECT *
+FROM employees
+WHERE salary &gt; 70000;</code></div></div>
+      </div>
+      <div class="note">📝 The answers are example solutions based on the notes above; table and column names may differ in your schema.</div>
+
+    </div>
+  </div>
+
+  <div class="section-divider" id="reco"><span>⭐ Where to Focus First</span></div>
+  <div class="card">
+    <div class="card-title">Priority Topics</div>
+    <div class="card-content">
+      <div class="interview" style="--lbl:'⭐ MY RECOMMENDATION'"><strong>My recommendation:</strong> For PostgreSQL interviews and real-world backend development, focus first on <strong>B-tree, composite indexes, unique indexes, partial indexes, and <code>EXPLAIN ANALYZE</code></strong>. These are especially important when optimizing APIs that fetch data from large tables.</div>
+
+    </div>
+  </div>
 
 </div>
+
 <script>
-document.querySelectorAll('a[href^="#"]').forEach(a=>{
-  a.addEventListener('click',e=>{
-    e.preventDefault();
-    document.querySelector(a.getAttribute('href'))?.scrollIntoView({behavior:'smooth'});
+  function go(id) { document.getElementById(id).scrollIntoView({ behavior: 'smooth' }); }
+
+  // Lightweight JS syntax highlighter (input: raw text, output: escaped HTML with colour spans)
+  function esc(t) { return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  var TOK = /(\/\/[^\n]*)|("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`)|\b(import|from|const|let|new|if|return|await|async|true|false|null|function)\b|\b(\d+)\b|\b(console|fs|zlib|process|JSON|Promise)\b|\b([A-Za-z_]\w*)(?=\s*:)|\b([A-Za-z_]\w*)(?=\()/g;
+  function hlJS(text) {
+    var out = '', last = 0, m;
+    TOK.lastIndex = 0;
+    while ((m = TOK.exec(text))) {
+      out += esc(text.slice(last, m.index));
+      var cls = m[1] ? 'cmt' : m[2] ? 'str' : m[3] ? 'kw' : m[4] ? 'num' : m[5] ? 'type' : m[6] ? 'attr' : 'fn';
+      out += '<span class="' + cls + '">' + esc(m[0]) + '</span>';
+      last = m.index + m[0].length;
+    }
+    return out + esc(text.slice(last));
+  }
+
+
+  var SQLTOK = /(--[^\n]*|──[^\n]*)|('(?:[^']|'')*')|\b(SELECT|FROM|WHERE|AND|OR|NOT|IN|LIKE|CREATE|UNIQUE|INDEX|ON|USING|DROP|IF|EXISTS|EXPLAIN|ANALYZE|INSERT|INTO|VALUES|ORDER|BY|DESC|ASC|BETWEEN|NULL|HASH|GIN|GIST|BRIN|INCLUDE|UNION|CONCURRENTLY|SHOW|true|false)\b|\b(UPPER|LOWER|YEAR)(?=\()|\b(\d+)\b/gi;
+  function hlSQL(text) {
+    var out = '', last = 0, m;
+    SQLTOK.lastIndex = 0;
+    while ((m = SQLTOK.exec(text))) {
+      out += esc(text.slice(last, m.index));
+      var cls = m[1] ? 'cmt' : m[2] ? 'str' : m[3] ? 'kw' : m[4] ? 'fn' : 'num';
+      out += '<span class="' + cls + '">' + esc(m[0]) + '</span>';
+      last = m.index + m[0].length;
+    }
+    return out + esc(text.slice(last));
+  }
+  function hlBy(kind, text) { return kind === 'sql' ? hlSQL(text) : kind === 'plain' ? esc(text) : hlJS(text); }
+
+  // Inline chips (1-3 line snippets)
+  document.querySelectorAll('code.ic1[data-k]').forEach(function (el) { el.innerHTML = hlBy(el.dataset.k, el.textContent); });
+
+  // Code windows: highlight, title bar, line numbers, highlighted lines, copy button
+  document.querySelectorAll('.code-block').forEach(function (block) {
+    var code = block.querySelector('code');
+    var raw = code.textContent;
+    var lang = block.dataset.lang || 'JS';
+    var hl = (block.dataset.hl || '').split(',').map(Number);
+    var html = hlBy(lang === 'SQL' ? 'sql' : lang === 'TEXT' ? 'plain' : 'js', raw);
+    code.innerHTML = html.split('\n').map(function (line, i) {
+      return '<span class="l' + (hl.indexOf(i + 1) > -1 ? ' hl' : '') + '">' + (line || ' ') + '</span>';
+    }).join('');
+
+    var bar = document.createElement('div');
+    bar.className = 'code-bar';
+    bar.innerHTML = '<span class="dot dot-red"></span><span class="dot dot-yellow"></span><span class="dot dot-green"></span>' +
+      '<span class="filename">' + block.dataset.file + '</span><span class="lang">' + lang + '</span>' +
+      '<button class="copy" type="button">Copy</button>';
+    block.insertBefore(bar, block.firstChild);
+
+    var btn = bar.querySelector('.copy');
+    btn.addEventListener('click', function () {
+      navigator.clipboard.writeText(raw).then(function () {
+        btn.textContent = 'Copied ✓'; btn.classList.add('done');
+        setTimeout(function () { btn.textContent = 'Copy'; btn.classList.remove('done'); }, 1500);
+      });
+    });
   });
-});
+
+  // Practice: show / hide answers and count viewed
+  (function () {
+    var viewed = {}, counter = document.getElementById('ex-count');
+    document.querySelectorAll('.ex-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var box = btn.closest('.ex-item').querySelector('.ex-a');
+        var open = box.classList.toggle('show');
+        btn.textContent = open ? 'Hide answer' : 'Show answer';
+        viewed[btn.dataset.i] = true;
+        counter.textContent = Object.keys(viewed).length + '/6 answers viewed';
+      });
+    });
+  })();
 </script>
-<nav class="side-nav" aria-label="Section navigation"></nav>
-<script src="floating-side-nav.js"></script>
-<script src="../global-theme.js"></script>
-</body></html>
+</body>
+</html>
